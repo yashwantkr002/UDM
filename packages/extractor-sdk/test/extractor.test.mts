@@ -336,7 +336,15 @@ test('UDM-R1-F02-SDK-010 reject malformed metadata and accessor fields', async (
 });
 
 test('UDM-R1-F02-SDK-011 malformed results, untrusted messages and thrown causes', async () => {
-  for (const code of ['POLICY_DENIED', 'UNSUPPORTED_SOURCE', 'NETWORK_FAILED', 'secret']) {
+  for (const code of [
+    'POLICY_DENIED',
+    'UNSUPPORTED_SOURCE',
+    'NETWORK_FAILED',
+    'BROWSER_UNAVAILABLE',
+    'CANCELLED',
+    'DEADLINE_EXCEEDED',
+    'secret',
+  ]) {
     const f = fixture(async () => ({
       ok: false,
       error: { code, message: target, retryable: true },
@@ -419,6 +427,15 @@ test('UDM-R1-F02-SDK-015 real timer and clock check bound stalled and late work'
 
 test('UDM-R1-F02-SDK-016 enforce single use and surface cleanup failure', async () => {
   const f = fixture();
+  for (const malformed of [null, {}, { url: null }]) {
+    const bad = fixture();
+    const invalid = new ExtractionScope(bad.binding, bad.ports);
+    failure(await bad.extractor.extract(malformed, invalid), 'EXTRACTION_FAILED');
+    assert.equal(bad.revoked(), 1);
+    failure(await bad.extractor.extract(bad.request, invalid), 'POLICY_DENIED');
+    assert.equal(bad.revoked(), 1);
+  }
+  failure(await f.extractor.extract(f.request, null), 'EXTRACTION_FAILED');
   const scope = new ExtractionScope(f.binding, f.ports);
   f.binding.extractorId = 'changed';
   value(await f.extractor.extract(f.request, scope));

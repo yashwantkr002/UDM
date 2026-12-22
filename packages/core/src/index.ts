@@ -22,6 +22,7 @@ export {
   type ExtractionContext,
   type ExtractionError,
   type ExtractionPorts,
+  type ExtractionRequest,
   type ExtractionResult,
   type NetworkPort,
 } from './extraction-ports.js';

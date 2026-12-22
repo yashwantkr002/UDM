@@ -1,7 +1,7 @@
 import { err, ok, type Failure, type Result } from '@udm/contracts';
 import type { Clock } from './clock.js';
 import type { OperationContext } from './operation-context.js';
-import { analyzeUrl } from './url-analyzer.js';
+import { analyzeUrl, type AnalyzedUrl } from './url-analyzer.js';
 
 // Portable host timer surface. No ambient Node or browser types.
 declare function setTimeout(callback: () => void, ms: number): unknown;
@@ -58,6 +58,16 @@ export type ExtractionBinding = {
   readonly requestUrl: string;
   readonly strategy: 'static' | 'dynamic';
 };
+
+export interface ExtractionRequest {
+  readonly url: AnalyzedUrl;
+  readonly strategy: ExtractionBinding['strategy'];
+}
+
+type ScopedWork<T> = (
+  context: ExtractionContext,
+  selection: ExtractionBinding,
+) => Promise<ExtractionResult<T>>;
 
 export interface ExtractionPorts {
   readonly operation: OperationContext;
@@ -192,21 +202,23 @@ export class ExtractionScope {
   }
 
   async run<T>(
-    selection: ExtractionBinding,
-    work: (context: ExtractionContext) => Promise<ExtractionResult<T>>,
+    extractorId: string,
+    request: ExtractionRequest,
+    work: ScopedWork<T>,
   ): Promise<ExtractionResult<T>> {
     if (this.#used) return extractionFailure('POLICY_DENIED');
     this.#used = true;
     try {
-      return await this.#execute(selection, work);
+      return await this.#execute(extractorId, request, work);
     } catch {
       return extractionFailure('EXTRACTION_FAILED');
     }
   }
 
   async #execute<T>(
-    selection: ExtractionBinding,
-    work: (context: ExtractionContext) => Promise<ExtractionResult<T>>,
+    extractorId: string,
+    request: ExtractionRequest,
+    work: ScopedWork<T>,
   ): Promise<ExtractionResult<T>> {
     const ports = this.#ports;
     const { signal, clock } = ports;
@@ -220,13 +232,16 @@ export class ExtractionScope {
     let result: ExtractionResult<T>;
     try {
       const { deadlineAt, startedAt } = ports.operation;
+      const { strategy, url } = request;
+      const requestUrl = url.requestUrl;
       const end = Date.parse(deadlineAt);
       const remaining = end - clock.now().getTime();
       if (
-        this.#binding.extractorId !== selection.extractorId ||
-        this.#binding.strategy !== selection.strategy ||
-        this.#binding.requestUrl !== selection.requestUrl ||
-        !allowedUrl(selection.requestUrl) ||
+        this.#binding.extractorId !== extractorId ||
+        this.#binding.strategy !== strategy ||
+        this.#binding.requestUrl !== requestUrl ||
+        (strategy !== 'static' && strategy !== 'dynamic') ||
+        !allowedUrl(requestUrl) ||
         !(Date.parse(startedAt) < end) ||
         !Number.isFinite(remaining) ||
         remaining > 2_147_483_647 ||
@@ -240,7 +255,7 @@ export class ExtractionScope {
       }
       if (signal.aborted) return extractionFailure('CANCELLED');
       if (remaining <= 0) return extractionFailure('DEADLINE_EXCEEDED');
-      if (selection.strategy === 'dynamic' && typeof ports.browser?.withSession !== 'function') {
+      if (strategy === 'dynamic' && typeof ports.browser?.withSession !== 'function') {
         return extractionFailure('BROWSER_UNAVAILABLE');
       }
       const live = () => active && !signal.aborted && clock.now().getTime() < end;
@@ -255,8 +270,9 @@ export class ExtractionScope {
           resolve(extractionFailure('DEADLINE_EXCEEDED'));
         }, remaining);
       });
-      const context = restrict(ports, deadlineAt, selection.strategy === 'dynamic', live, closed);
-      result = await Promise.race([stopped, work(context)]);
+      const context = restrict(ports, deadlineAt, strategy === 'dynamic', live, closed);
+      const selection = Object.freeze({ extractorId, strategy, requestUrl });
+      result = await Promise.race([stopped, work(context, selection)]);
       if (signal.aborted) result = extractionFailure('CANCELLED');
       else if (!live()) result = extractionFailure('DEADLINE_EXCEEDED');
     } catch {

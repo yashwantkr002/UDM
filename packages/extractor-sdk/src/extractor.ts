@@ -4,6 +4,7 @@ import {
   extractionFailure,
   type AnalyzedUrl,
   type ExtractionContext,
+  type ExtractionRequest,
   type ExtractionResult,
   type ExtractionScope,
 } from '@udm/core';
@@ -39,10 +40,7 @@ export type ExtractorMatch =
     }
   | { readonly matched: false; readonly reason: 'UNSUPPORTED_SOURCE' };
 
-export interface ExtractionRequest {
-  readonly url: AnalyzedUrl;
-  readonly strategy: 'static' | 'dynamic';
-}
+export type { ExtractionRequest } from '@udm/core';
 
 export type ExtractionStrategy = (
   request: ExtractionRequest & { readonly match: Extract<ExtractorMatch, { matched: true }> },
@@ -126,10 +124,17 @@ function outcome(input: unknown, flags: Capabilities): ExtractionResult<Extracte
     const result = record(input, 'ok value error');
     if (result.ok === false && !Object.hasOwn(result, 'value')) {
       const { code } = record(result.error, 'code message retryable');
-      if (code === 'UNSUPPORTED_SOURCE' || code === 'POLICY_DENIED' || code === 'NETWORK_FAILED') {
-        return extractionFailure(code);
+      switch (code) {
+        case 'UNSUPPORTED_SOURCE':
+        case 'POLICY_DENIED':
+        case 'NETWORK_FAILED':
+        case 'BROWSER_UNAVAILABLE':
+        case 'CANCELLED':
+        case 'DEADLINE_EXCEEDED':
+          return extractionFailure(code);
+        default:
+          return extractionFailure('EXTRACTION_FAILED');
       }
-      return extractionFailure('EXTRACTION_FAILED');
     }
     requireValue(result.ok === true && !Object.hasOwn(result, 'error'));
     return ok(parseMedia(result.value, flags));
@@ -155,24 +160,18 @@ export function defineExtractor(
     }
     const extract: SiteExtractor['extract'] = async (request, scope) => {
       try {
-        const { strategy, url } = request;
-        const requestUrl = url.requestUrl;
-        return await scope.run<ExtractedMedia>(
-          { extractorId: meta.id, requestUrl, strategy },
-          async (context) => {
-            const parsed = analyzeUrl(requestUrl);
-            if (!parsed.ok || (strategy !== 'static' && strategy !== 'dynamic')) {
-              return extractionFailure('POLICY_DENIED');
-            }
-            const match = matchUrl(meta, parsed.value);
-            const handler = handlers[strategy];
-            if (!match.matched || typeof handler !== 'function') {
-              return extractionFailure('UNSUPPORTED_SOURCE');
-            }
-            const selected = Object.freeze({ url: parsed.value, match, strategy });
-            return outcome(await handler(selected, context), meta.capabilities);
-          },
-        );
+        return await scope.run<ExtractedMedia>(meta.id, request, async (context, selection) => {
+          const { requestUrl, strategy } = selection;
+          const parsed = analyzeUrl(requestUrl);
+          if (!parsed.ok) return extractionFailure('POLICY_DENIED');
+          const match = matchUrl(meta, parsed.value);
+          const handler = handlers[strategy];
+          if (!match.matched || typeof handler !== 'function') {
+            return extractionFailure('UNSUPPORTED_SOURCE');
+          }
+          const selected = Object.freeze({ url: parsed.value, match, strategy });
+          return outcome(await handler(selected, context), meta.capabilities);
+        });
       } catch {
         return extractionFailure('EXTRACTION_FAILED');
       }

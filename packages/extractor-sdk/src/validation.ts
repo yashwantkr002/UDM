@@ -21,8 +21,11 @@ export function record(input: unknown, keys: string): Record<string, unknown> {
 }
 
 export function list<T>(input: unknown, max: number, parse: (item: unknown) => T): readonly T[] {
-  requireValue(Array.isArray(input) && input.length > 0 && input.length <= max);
-  const length = input.length;
+  requireValue(Array.isArray(input));
+  const length: unknown = Object.getOwnPropertyDescriptor(input, 'length')?.value;
+  requireValue(
+    typeof length === 'number' && Number.isInteger(length) && length > 0 && length <= max,
+  );
   requireValue(Reflect.ownKeys(input).length === length + 1);
   const output: T[] = [];
   for (let index = 0; index < length; index++) {
