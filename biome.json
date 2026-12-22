@@ -52,10 +52,7 @@
   },
   "linter": {
     "enabled": true,
-    "includes": [
-      "**",
-      "!tests/types/public-contracts.ts"
-    ],
+    "includes": ["**", "!tests/types/public-contracts.ts"],
     "rules": {
       "preset": "recommended",
       "correctness": {

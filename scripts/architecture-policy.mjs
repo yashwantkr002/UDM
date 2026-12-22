@@ -29,10 +29,13 @@ export function checkSourceImports(root, modules) {
     for (const dependency of entry.dependencies) {
       const specifier = dependency.module;
       const target = resolvedPath(root, dependency.resolved);
-      const relativeImport = typeof specifier === 'string' &&
+      const relativeImport =
+        typeof specifier === 'string' &&
         (specifier.startsWith('./') || specifier.startsWith('../'));
       const ownSource = relativeImport && sourceOwner(target) === owner;
-      const publicContract = owner === 'core' && specifier === '@udm/contracts' &&
+      const publicContract =
+        owner === 'core' &&
+        specifier === '@udm/contracts' &&
         /^packages\/contracts\/dist\/index\.(?:js|d\.ts)$/.test(target);
 
       if (dependency.couldNotResolve || (!ownSource && !publicContract)) {

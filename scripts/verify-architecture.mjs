@@ -1,18 +1,33 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync,
-  readdirSync, rmSync, writeFileSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkSourceImports, graphPath, resolvedPath, workspaceNames } from './architecture-policy.mjs';
+import {
+  checkSourceImports,
+  graphPath,
+  resolvedPath,
+  workspaceNames,
+} from './architecture-policy.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const analyzerDir = join(root, 'node_modules/dependency-cruiser');
 const manifest = JSON.parse(readFileSync(join(analyzerDir, 'package.json'), 'utf8'));
-const binEntry = typeof manifest.bin === 'string' ? manifest.bin :
-  manifest.bin?.depcruise ?? manifest.bin?.['dependency-cruise'] ?? manifest.bin?.['dependency-cruiser'];
+const binEntry =
+  typeof manifest.bin === 'string'
+    ? manifest.bin
+    : (manifest.bin?.depcruise ??
+      manifest.bin?.['dependency-cruise'] ??
+      manifest.bin?.['dependency-cruiser']);
 assert.equal(typeof binEntry, 'string', 'Cannot find installed dependency-cruiser executable');
 const bin = resolve(analyzerDir, binEntry);
 const scope = workspaceNames.map((name) => `packages/${name}/src`);
@@ -21,12 +36,19 @@ function subdirectories(path) {
   if (!existsSync(path)) return [];
   return readdirSync(path, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
-    .map((entry) => entry.name).sort();
+    .map((entry) => entry.name)
+    .sort();
 }
-assert.deepEqual(subdirectories(join(root, 'packages')), [...workspaceNames].sort(),
-  'New package requires explicit architecture scope and rules');
-assert.deepEqual(subdirectories(join(root, 'apps')), [],
-  'New app requires explicit architecture scope and rules');
+assert.deepEqual(
+  subdirectories(join(root, 'packages')),
+  [...workspaceNames].sort(),
+  'New package requires explicit architecture scope and rules',
+);
+assert.deepEqual(
+  subdirectories(join(root, 'apps')),
+  [],
+  'New app requires explicit architecture scope and rules',
+);
 
 function sourceFiles(cwd, folder) {
   const result = [];
@@ -40,30 +62,53 @@ function sourceFiles(cwd, folder) {
 }
 
 function runCruise(cwd) {
-  const result = spawnSync(process.execPath, [
-    bin, '--config', '.dependency-cruiser.json', '--no-cache', '--no-ignore-known', '--output-type', 'json', ...scope,
-  ], { cwd, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, timeout: 120_000 });
+  const result = spawnSync(
+    process.execPath,
+    [
+      bin,
+      '--config',
+      '.dependency-cruiser.json',
+      '--no-cache',
+      '--no-ignore-known',
+      '--output-type',
+      'json',
+      ...scope,
+    ],
+    { cwd, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, timeout: 120_000 },
+  );
   if (result.error) throw result.error;
   assert.equal(result.signal, null, 'Dependency-cruiser exited by signal');
   if (result.stderr.trim()) console.error(result.stderr.trim());
   let report;
-  try { report = JSON.parse(result.stdout); }
-  catch { throw new Error(`Dependency-cruiser did not return JSON (exit ${result.status}): ${result.stderr || result.stdout}`); }
-  assert.ok(Array.isArray(report.modules) && Array.isArray(report.summary?.violations),
-    'Invalid or incomplete dependency-cruiser report');
+  try {
+    report = JSON.parse(result.stdout);
+  } catch {
+    throw new Error(
+      `Dependency-cruiser did not return JSON (exit ${result.status}): ${result.stderr || result.stdout}`,
+    );
+  }
+  assert.ok(
+    Array.isArray(report.modules) && Array.isArray(report.summary?.violations),
+    'Invalid or incomplete dependency-cruiser report',
+  );
   const visited = new Set(report.modules.map((entry) => graphPath(cwd, entry.source)));
   for (const file of scope.flatMap((dir) => sourceFiles(cwd, dir))) {
     assert.ok(visited.has(file), `Dependency-cruiser missed source: ${file}`);
   }
   assert.ok(visited.size > 0, 'Empty dependency graph');
-  for (const entry of report.modules) assert.ok(Array.isArray(entry.dependencies), 'Invalid module dependencies');
+  for (const entry of report.modules)
+    assert.ok(Array.isArray(entry.dependencies), 'Invalid module dependencies');
   return { report, exit: result.status, policy: checkSourceImports(cwd, report.modules) };
 }
 
 function expectEdge(cwd, report, from, specifier, target) {
   const entry = report.modules.find((item) => graphPath(cwd, item.source) === from);
-  const found = entry?.dependencies.find((item) => item.module === specifier &&
-    !item.couldNotResolve && resolvedPath(cwd, item.resolved) === target);
+  const found = entry?.dependencies.find(
+    (item) =>
+      item.module === specifier &&
+      !item.couldNotResolve &&
+      resolvedPath(cwd, item.resolved) === target,
+  );
   assert.ok(found, `Missing resolved edge: ${from} -> ${specifier} -> ${target}`);
 }
 
@@ -71,12 +116,32 @@ const positive = runCruise(root);
 const positiveViolations = [...positive.report.summary.violations, ...positive.policy];
 assert.deepEqual(positiveViolations, [], 'Production architecture violations');
 assert.equal(positive.exit, 0, 'Dependency-cruiser failed for production sources');
-expectEdge(root, positive.report, 'packages/contracts/src/index.ts', './result.js', 'packages/contracts/src/result.ts');
-expectEdge(root, positive.report, 'packages/core/src/index.ts', './clock.js', 'packages/core/src/clock.ts');
-const clock = positive.report.modules.find((entry) => graphPath(root, entry.source) === 'packages/core/src/clock.ts');
-assert.ok(clock?.dependencies.some((item) => item.module === '@udm/contracts' && !item.couldNotResolve &&
-  /^packages\/contracts\/dist\/index\.(?:js|d\.ts)$/.test(resolvedPath(root, item.resolved))),
-  'Analyzer failed to resolve actual core -> contracts public entrypoint');
+expectEdge(
+  root,
+  positive.report,
+  'packages/contracts/src/index.ts',
+  './result.js',
+  'packages/contracts/src/result.ts',
+);
+expectEdge(
+  root,
+  positive.report,
+  'packages/core/src/index.ts',
+  './clock.js',
+  'packages/core/src/clock.ts',
+);
+const clock = positive.report.modules.find(
+  (entry) => graphPath(root, entry.source) === 'packages/core/src/clock.ts',
+);
+assert.ok(
+  clock?.dependencies.some(
+    (item) =>
+      item.module === '@udm/contracts' &&
+      !item.couldNotResolve &&
+      /^packages\/contracts\/dist\/index\.(?:js|d\.ts)$/.test(resolvedPath(root, item.resolved)),
+  ),
+  'Analyzer failed to resolve actual core -> contracts public entrypoint',
+);
 console.log('PASS: real production source graph, public imports and zero violations');
 
 const tempParent = join(root, 'tmp');
@@ -92,31 +157,70 @@ try {
   copyFileSync(join(root, 'tsconfig.base.json'), join(fixture, 'tsconfig.base.json'));
   write('package.json', '{"private":true,"type":"module"}\n');
   for (const name of workspaceNames) {
-    write(`packages/${name}/package.json`, JSON.stringify({name: `@udm/${name}`, private: true, type: 'module'}));
+    write(
+      `packages/${name}/package.json`,
+      JSON.stringify({ name: `@udm/${name}`, private: true, type: 'module' }),
+    );
   }
-  write('packages/contracts/src/reverse.ts',
-    "import type { CoreType } from '../../core/src/cycle-a.js';\nexport type Reverse = CoreType;\n");
+  write(
+    'packages/contracts/src/reverse.ts',
+    "import type { CoreType } from '../../core/src/cycle-a.js';\nexport type Reverse = CoreType;\n",
+  );
   write('packages/contracts/src/hidden.ts', 'export const secret = 1;\n');
-  write('packages/contracts/src/platform.ts', "import { readFileSync } from 'node:fs';\nexport const read = readFileSync;\n");
+  write(
+    'packages/contracts/src/platform.ts',
+    "import { readFileSync } from 'node:fs';\nexport const read = readFileSync;\n",
+  );
   write('packages/contracts/dist/index.js', 'export const value = 1;\n');
-  write('packages/core/src/cycle-a.ts', "import { b } from './cycle-b.js';\nexport const a = () => b;\nexport type CoreType = string;\n");
-  write('packages/core/src/cycle-b.ts', "import { a } from './cycle-a.js';\nexport const b = () => a;\n");
-  write('packages/core/src/private.ts', "import { secret } from '../../contracts/src/hidden.js';\nexport const leak = secret;\n");
-  write('packages/core/src/direct-dist.ts', "import { value } from '../../contracts/dist/index.js';\nexport const bypass = value;\n");
+  write(
+    'packages/core/src/cycle-a.ts',
+    "import { b } from './cycle-b.js';\nexport const a = () => b;\nexport type CoreType = string;\n",
+  );
+  write(
+    'packages/core/src/cycle-b.ts',
+    "import { a } from './cycle-a.js';\nexport const b = () => a;\n",
+  );
+  write(
+    'packages/core/src/private.ts',
+    "import { secret } from '../../contracts/src/hidden.js';\nexport const leak = secret;\n",
+  );
+  write(
+    'packages/core/src/direct-dist.ts',
+    "import { value } from '../../contracts/dist/index.js';\nexport const bypass = value;\n",
+  );
   write('packages/core/src/missing.ts', "import './does-not-exist.js';\n");
   const negative = runCruise(fixture);
   const violations = negative.report.summary.violations;
-  for (const name of ['no-circular', 'no-unresolved', 'no-node-core', 'contracts-no-core', 'core-no-contracts-source']) {
-    assert.ok(violations.some((item) => item.rule?.name === name),
-      `Negative fixture did not trigger ${name}: ${JSON.stringify(violations)}`);
+  for (const name of [
+    'no-circular',
+    'no-unresolved',
+    'no-node-core',
+    'contracts-no-core',
+    'core-no-contracts-source',
+  ]) {
+    assert.ok(
+      violations.some((item) => item.rule?.name === name),
+      `Negative fixture did not trigger ${name}: ${JSON.stringify(violations)}`,
+    );
     console.log(`PASS: rejected ${name}`);
   }
-  expectEdge(fixture, negative.report, 'packages/contracts/src/reverse.ts', '../../core/src/cycle-a.js', 'packages/core/src/cycle-a.ts');
+  expectEdge(
+    fixture,
+    negative.report,
+    'packages/contracts/src/reverse.ts',
+    '../../core/src/cycle-a.js',
+    'packages/core/src/cycle-a.ts',
+  );
   console.log('PASS: type-only reverse dependency detected');
-  assert.ok(negative.policy.some((item) => item.from === 'packages/core/src/direct-dist.ts' &&
-    item.specifier === '../../contracts/dist/index.js' &&
-    item.to === 'packages/contracts/dist/index.js'),
-    'Physical import bypass not detected');
+  assert.ok(
+    negative.policy.some(
+      (item) =>
+        item.from === 'packages/core/src/direct-dist.ts' &&
+        item.specifier === '../../contracts/dist/index.js' &&
+        item.to === 'packages/contracts/dist/index.js',
+    ),
+    'Physical import bypass not detected',
+  );
   console.log('PASS: physical dist import bypass rejected');
 } finally {
   rmSync(fixture, { recursive: true, force: true });

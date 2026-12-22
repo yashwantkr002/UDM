@@ -14,12 +14,8 @@ assert.deepEqual(
 );
 console.log('PASS: core compiled public export and deterministic clock');
 
-await assert.rejects(
-  import('@udm/contracts/dist/result.js'),
-  { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' },
-);
-await assert.rejects(
-  import('@udm/core/dist/clock.js'),
-  { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' },
-);
+await assert.rejects(import('@udm/contracts/dist/result.js'), {
+  code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+});
+await assert.rejects(import('@udm/core/dist/clock.js'), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
 console.log('PASS: both runtime deep imports rejected');

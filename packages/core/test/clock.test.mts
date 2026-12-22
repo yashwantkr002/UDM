@@ -17,13 +17,15 @@ describe('Injected Clock public behavior', () => {
   test('FND-UNIT-012 accepts the Unix epoch', () => {
     const clock: Clock = { now: () => new Date(0) };
     expect(readUtcTimestamp(clock)).toStrictEqual({
-      ok: true, value: '1970-01-01T00:00:00.000Z',
+      ok: true,
+      value: '1970-01-01T00:00:00.000Z',
     });
   });
 
   test('FND-UNIT-013 returns a typed failure for an invalid date', () => {
     expect(readUtcTimestamp({ now: () => new Date(Number.NaN) })).toStrictEqual({
-      ok: false, error: 'INVALID_CLOCK_READING',
+      ok: false,
+      error: 'INVALID_CLOCK_READING',
     });
   });
 
@@ -35,9 +37,7 @@ describe('Injected Clock public behavior', () => {
 
   test('FND-UNIT-015 reads fresh values on successive calls', () => {
     const second = '2026-01-01T00:00:01.000Z';
-    const now = vi.fn()
-      .mockReturnValueOnce(new Date(FIXED))
-      .mockReturnValueOnce(new Date(second));
+    const now = vi.fn().mockReturnValueOnce(new Date(FIXED)).mockReturnValueOnce(new Date(second));
     const clock: Clock = { now };
 
     expect(readUtcTimestamp(clock)).toStrictEqual({ ok: true, value: FIXED });

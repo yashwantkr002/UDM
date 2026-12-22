@@ -15,10 +15,13 @@ assert.equal(realpathSync(process.cwd()), realpathSync(join(root, policy.directo
 assert.equal(manifest.private, true);
 assert.equal(manifest.version, '0.0.0');
 assert.equal(manifest.type, 'module');
-const internal = (entries) => Object.fromEntries(
-  Object.entries(entries ?? {}).filter(([name]) => name.startsWith('@udm/')),
+const internal = (entries) =>
+  Object.fromEntries(Object.entries(entries ?? {}).filter(([name]) => name.startsWith('@udm/')));
+assert.deepEqual(
+  internal(manifest.dependencies),
+  policy.dependencies,
+  'Unexpected internal production dependencies',
 );
-assert.deepEqual(internal(manifest.dependencies), policy.dependencies, 'Unexpected internal production dependencies');
 for (const group of ['devDependencies', 'optionalDependencies', 'peerDependencies']) {
   assert.deepEqual(internal(manifest[group]), {}, `Unexpected internal ${group}`);
 }

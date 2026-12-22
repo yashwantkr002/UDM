@@ -1,28 +1,17 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
-  "globalDependencies": [
-    "scripts/check-workspace.mjs",
-    "tsconfig.base.json"
-  ],
+  "globalDependencies": ["scripts/check-workspace.mjs", "tsconfig.base.json"],
   "tasks": {
     "workspace:check": {
-      "dependsOn": [
-        "^workspace:check"
-      ],
+      "dependsOn": ["^workspace:check"],
       "outputs": []
     },
     "build": {
-      "dependsOn": [
-        "^build"
-      ],
-      "outputs": [
-        "dist/**"
-      ]
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
     },
     "typecheck": {
-      "dependsOn": [
-        "^build"
-      ],
+      "dependsOn": ["^build"],
       "outputs": []
     }
   }

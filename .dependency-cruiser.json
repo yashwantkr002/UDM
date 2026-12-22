@@ -27,9 +27,7 @@
         "path": "^packages/(contracts|core)/src/"
       },
       "to": {
-        "dependencyTypes": [
-          "core"
-        ]
+        "dependencyTypes": ["core"]
       }
     },
     {
@@ -62,14 +60,8 @@
       "path": "(^|/)(node_modules|dist)(/|$)"
     },
     "enhancedResolveOptions": {
-      "exportsFields": [
-        "exports"
-      ],
-      "conditionNames": [
-        "import",
-        "node",
-        "default"
-      ]
+      "exportsFields": ["exports"],
+      "conditionNames": ["import", "node", "default"]
     }
   }
 }
