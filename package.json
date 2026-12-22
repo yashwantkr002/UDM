@@ -1,0 +1,26 @@
+{
+  "name": "udm",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Universal Media Downloader — monorepo foundation",
+  "packageManager": "npm@12.2.0",
+  "engines": {
+    "node": "26.15.0",
+    "npm": "12.2.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "toolchain:versions": "node --version && npm --version && tsc --version && turbo --version && vitest --version && depcruise --version && vite --version"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "dependency-cruiser": "18.9.1",
+    "turbo": "2.11.17",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}
