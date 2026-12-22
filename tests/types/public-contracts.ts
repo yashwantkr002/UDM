@@ -85,12 +85,15 @@ export function readonlyContracts(
   return failure.cause;
 }
 
-
 export const analyzed: Result<AnalyzedUrl, UrlFailure> = analyzeUrl(
   'https://media.example/video?token=value',
   DEFAULT_URL_INPUT_POLICY,
 );
-export function readonlyUrlContracts(url: AnalyzedUrl, policy: UrlInputPolicy, failure: UrlFailure) {
+export function readonlyUrlContracts(
+  url: AnalyzedUrl,
+  policy: UrlInputPolicy,
+  failure: UrlFailure,
+) {
   // @ts-expect-error The normalized hostname is readonly.
   url.hostname = 'other.example';
   // @ts-expect-error No mutable URL or network grant is part of analyzed data.

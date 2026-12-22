@@ -2,7 +2,9 @@ import { err, ok, type Failure, type Result } from '@udm/contracts';
 
 // The supported host provides the WHATWG URL constructor. This module-local
 // subset does not introduce Node or DOM ambient types into portable core.
-declare const URL: new (input: string) => {
+declare const URL: new (
+  input: string,
+) => {
   readonly href: string;
   readonly hostname: string;
   readonly origin: string;
