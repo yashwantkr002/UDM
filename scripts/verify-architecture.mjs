@@ -325,7 +325,10 @@ try {
   const negative = runCruise(fixture);
   for (const name of Object.keys(sdkImports)) {
     const path = `packages/extractor-sdk/src/${name}.ts`;
-    assert.ok(negative.policy.some((item) => item.from === path), path);
+    assert.ok(
+      negative.policy.some((item) => item.from === path),
+      path,
+    );
   }
   console.log('PASS: SDK rejects platform, transport, browser, engine and private imports');
   for (const file of ['dns-resolver', 'http-exchange']) {

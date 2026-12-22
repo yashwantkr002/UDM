@@ -278,8 +278,9 @@ function validate(baseline, matrix, catalog) {
       assert.match(commit, /^[a-f0-9]{40}$/, `Invalid tested commit: ${id}`);
       assert.match(evidence, /^https:\/\/github\.com\/yashwantkr002\/UDM\/actions\/runs\/\d+\b/);
       assert.ok(
-        /^packages\/(?:contracts|core|network-engine|extractor-sdk)\/test\/[a-z-]+\.test\.mts$/.test(source) ||
-          source === 'scripts/verify-architecture.mjs',
+        /^packages\/(?:contracts|core|network-engine|extractor-sdk)\/test\/[a-z-]+\.test\.mts$/.test(
+          source,
+        ) || source === 'scripts/verify-architecture.mjs',
         `Invalid evidence source: ${id}`,
       );
       const sourceText = read(source);

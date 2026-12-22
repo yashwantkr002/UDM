@@ -208,11 +208,7 @@ test('UDM-R1-F02-SDK-004 repeatable match without strategy access', () => {
 });
 
 test('UDM-R1-F02-SDK-005 scope, host and strategy cannot be widened', async () => {
-  for (const patch of [
-    { extractorId: 'other' },
-    { requestUrl: stream },
-    { strategy: 'dynamic' },
-  ]) {
+  for (const patch of [{ extractorId: 'other' }, { requestUrl: stream }, { strategy: 'dynamic' }]) {
     const f = fixture();
     Object.assign(f.binding, patch);
     failure(await f.run(), 'POLICY_DENIED');

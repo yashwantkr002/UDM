@@ -136,7 +136,11 @@ export const exampleStrategy: ExtractionStrategy = async (request, context) => {
   return err({ code: 'UNSUPPORTED_SOURCE', message: 'Unsupported.', retryable: false });
 };
 
-export function sdkBoundaries(sdk: SiteExtractor, context: ExtractionContext, page: BrowserSession) {
+export function sdkBoundaries(
+  sdk: SiteExtractor,
+  context: ExtractionContext,
+  page: BrowserSession,
+) {
   // @ts-expect-error Immutable metadata.
   sdk.metadata.id = 'renamed';
   // @ts-expect-error No ambient credentials or arbitrary headers.
