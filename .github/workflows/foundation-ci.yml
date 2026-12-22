@@ -94,6 +94,12 @@ jobs:
       - name: Package-owned unit tests
         run: npm test
 
+      - name: Measure source coverage and verify report scope
+        run: npm run coverage:measure
+
+      - name: Record measured coverage summary
+        run: cat coverage/foundation/coverage-summary.json
+
       - name: Dependency vulnerability audit
         run: npm audit --audit-level=high --registry=https://registry.npmjs.org
 

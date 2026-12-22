@@ -49,3 +49,5 @@ Reviewed cross-cutting links for AR-471–485,517–524,528–529 against LLD-01
 | Final branch clean, required matrix CI green, owner approval | Pending |
 
 No original AR/VER row promoted by this step. No production API, worker, network, extractor, download, database or platform implementation; no production release qualification.
+
+2026-12-22 (F01.12 provider lock and measurement CI): user reported local verification PASS and supplied clean synchronized branch status. Exact remote npm-generated manifest and lock entries for `@vitest/coverage-v8@5.1.2` verified at `832c4098b5554058c0b2c6600513c6d3e1229aad`; [existing Foundation CI run 51013186548](https://github.com/yashwantkr002/UDM/actions/runs/51013186548) succeeded with the new dependency. That run did not execute coverage. Added the existing `coverage:measure` command and JSON summary reporting to both pinned CI runners, after compiled unit tests. Measurement and report scope are mandatory on the next CI run, numeric floors still proposed and not enabled; actual coverage/OS results and artifact retention qualification pending. No original rule verification status promoted.
