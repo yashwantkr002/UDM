@@ -176,7 +176,7 @@ function validate(baseline, matrix, catalog) {
     } else if (kind !== 'decision-intent') {
       assert.ok(
         (kind === 'unit' &&
-          /^(?:FND-UNIT|UDM-R1-F02-URL|UDM-R1-F02-IP|UDM-R1-F02-DNS)-\d{3}$/.test(id)) ||
+          /^(?:FND-UNIT|UDM-R1-F02-URL|UDM-R1-F02-IP|UDM-R1-F02-DNS|UDM-R1-F02-SCOPE)-\d{3}$/.test(id)) ||
           (kind === 'architecture' && /^UDM-R1-FND-ARCH-\d{3}$/.test(id)),
         `Unsupported case ID or kind: ${id}`,
       );
@@ -210,6 +210,14 @@ function validate(baseline, matrix, catalog) {
             : 'packages/network-engine/test/dns-answer-set.test.mts',
           `Wrong address test source: ${id}`,
         );
+      }
+    }
+
+    if (id.startsWith('UDM-R1-F02-SCOPE-')) {
+      assert.equal(kind, 'unit', `Wrong scope case layer: ${id}`);
+      assert.equal(scope, 'F02.03b1 offline only / F2-NET-001/004', 'Invalid F02 scope case scope');
+      if (status !== 'planned') {
+        assert.equal(source, 'packages/network-engine/test/operation-scope.test.mts', `Wrong scope test source: ${id}`);
       }
     }
 
@@ -349,5 +357,13 @@ reject(
     row[4] = 'operational DNS and connection verified';
   },
   /Invalid F02 address case scope/,
+);
+reject(
+  'invalid F02 scope case scope',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-SCOPE-001');
+    row[4] = 'real connection verified';
+  },
+  /Invalid F02 scope case scope/,
 );
 console.log('Traceability verification passed.');

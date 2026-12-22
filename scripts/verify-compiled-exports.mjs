@@ -71,3 +71,10 @@ await assert.rejects(import('@udm/network-engine/dist/dns-answer-set.js'), {
   code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
 });
 console.log('PASS: compiled network address policy and private deep imports rejected');
+
+await assert.rejects(import('@udm/network-engine/dist/operation-scope.js'), {
+  code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+});
+const networkExports = await import('@udm/network-engine');
+assert.deepEqual(Object.keys(networkExports), ['createAddressPolicy']);
+console.log('PASS: operation-scope creation and handles excluded from public package root');

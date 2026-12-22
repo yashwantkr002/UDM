@@ -1,6 +1,11 @@
 import { err, type Failure, type Result } from '@udm/contracts';
 
 const messages = {
+  INVALID_SCOPE: 'Invalid operation destination scope.',
+  POLICY_DENIED: 'The request is not authorized by destination policy.',
+  DEADLINE_EXCEEDED: 'The operation deadline was exceeded.',
+  CANCELLED: 'The operation was cancelled.',
+  ATTEMPT_LIMIT: 'The physical attempt budget was exhausted.',
   INVALID_ADDRESS: 'Invalid numeric destination.',
   INVALID_ADDRESS_POLICY: 'Invalid destination address policy.',
   DESTINATION_DENIED: 'The destination is prohibited.',
