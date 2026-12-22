@@ -1,6 +1,6 @@
 # F01.12 — foundation coverage and acceptance review
 
-Date: 2026-12-22 IST. Status: in progress. Draft PR #1; no merge or F02 start authorized by this checklist.
+Date: 2026-12-22 IST. Status: scoped technical acceptance approved and locked (ADR-004). Draft PR #1 unmerged; final policy-head CI and merge gates pending.
 
 ## Evidence already available
 
@@ -14,10 +14,10 @@ Use the same Vitest suite but separate source-coverage configuration, with exact
 
 Candidate V8 provider: `@vitest/coverage-v8@5.1.2`, exact match to current Vitest pin; exact manifest/lock and pinned runner compatibility verified. Install using npm and retain the generated lockfile; do not fabricate it. `npm run coverage:measure` first checks the exact manifest, lock and installed provider, then measures the source suite and validates the generated JSON summary. Reports: `coverage/foundation/` (ignored; retain CI artifacts after qualification). Scratch scope-control checks are not coverage execution. Configuration and script must pass pinned lint/format and real execution.
 
-Candidate acceptance floors, set before measurement and now implemented on the draft branch (policy approval and pinned enforcement evidence pending):
+Approved/locked acceptance floors, set before measurement and qualified on the pinned matrix (ADR-004):
 - 90% lines, statements, functions, and 85% branches, per executable source file with nonzero metric denominator.
 - Review aggregate and uncovered branches as well. Required failure and security behavior cases are mandatory regardless of percentages. Do not lower floors simply to get green; add meaningful tests or document a specific reviewed exception.
-- `npm run coverage:verify` enforces candidate thresholds and report scope in mandatory Windows/Linux CI; qualification still requires the actual run and owner review. Every source report is required, including both forwarding barrels. Only reviewed forwarding syntax with zero counters qualifies as a barrel; nonzero counters require an explicit scope review.
+- `npm run coverage:verify` enforces locked thresholds and report scope in Windows/Linux CI; qualification passed on both runners and owner approved. Every source report is required, including both forwarding barrels. Only reviewed forwarding syntax with zero counters qualifies as a barrel; nonzero counters require an explicit scope review.
 - Future packages, runtime modules, UI and device coverage require their own reviewed scope and qualification. This gate is not application-wide coverage.
 
 ## Initial semantic mapping review (F01 scope)
@@ -43,10 +43,10 @@ Reviewed cross-cutting links for AR-471–485,517–524,528–529 against LLD-01
 | Repository/toolchain/workspaces/strict TS/current boundaries | Verified at `ad555f8` on pinned Windows/Linux; rerun after evidence and policy changes |
 | Unit behavior and typed exports | Verified at `ad555f8` (38 unique unit cases on each runner); rerun on final head |
 | Coverage provider, lock, report scope and real coverage baseline | Verified on Windows/Linux at `077333a`; 100% across five executable sources |
-| Approved thresholds, CI enforcement and report artifacts | Candidate gate, ten controls and two uploads passed at `ad555f8`; policy approval still pending |
-| Semantic review of phase-applicable mappings and remaining concrete acceptance criteria | F01 semantic scope reviewed (below); owner acceptance of phased review pending |
-| Tracker and draft PR review; applicable CRs not silently waived | Pending final acceptance |
-| Final branch clean, required matrix CI green, owner approval | Pending |
+| Approved thresholds, CI enforcement and report artifacts | Approved and locked; 10 controls and two uploads passed at `ad555f8` |
+| Semantic review of phase-applicable mappings and remaining concrete acceptance criteria | F01-scope phased review approved/locked; later complete feature reviews required |
+| Tracker and draft PR review; applicable CRs not silently waived | Owner approved scoped F01 acceptance; 25 CRs remain open |
+| Final merge gate | Approved technical scope; previous head CI green; policy-record head CI, branch protection/ruleset check and explicit merge authorization pending |
 
 No original AR/VER row promoted by this step. No production API, worker, network, extractor, download, database or platform implementation; no production release qualification.
 
@@ -64,3 +64,5 @@ F01 evidence is technically ready for owner review, subject to final-head CI aft
 
 
 2026-12-22 (F01.12 hosted threshold qualification): user reported local commands completed; exact new local console output not provided. Independently verified [Foundation CI run 51014505980](https://github.com/yashwantkr002/UDM/actions/runs/51014505980) at `ad555f8b97e90a896cc46e31e7353c36c82c4ad8` (Ubuntu 24.04 x64 job 157498766575, Windows 2025 x64 job 157498767181). Each runner passed all steps, including 38/38 compiled unit cases, 10/10 coverage tooling controls, 38/38 source-coverage cases (same unit suite, not extra unique product tests), source scope and candidate 90/90/90/85 per-file floors, zero npm vulnerabilities reported, clean status. Both reports measured 47/47 lines, 54/54 statements, 9/9 functions and 40/40 branches over five executable TypeScript files; two reviewed forwarding barrels have zero counters. Uploaded JSON artifacts: Linux 17528026472 and Windows 17526584332, expiring 2027-01-05 (14-day retention); exact run and measured counters retained here independently of artifact expiry. No full AR/VER promoted; 286 decisions, 530 planned AR/VER pairs, 586 catalog entries and 46 scoped historical passes unchanged. Candidate threshold qualification complete for F01 scope; owner policy approval, F01 acceptance and merge still pending.
+
+2026-12-22 (F01 acceptance and policy lock): project owner explicitly approved F01-AD-001 (per-file 90% lines/statements/functions, 85% branches), F01-AD-002 (14-day coverage summary retention), and F01-AD-003 (phase-wise semantic mapping review) and requested F01 acceptance/remaining merge-gate verification. Recorded all three in [ADR-004 (F01 policies)](../adr/ADR-004-FOUNDATION-ACCEPTANCE-POLICY.md). Foundation implementation and scoped technical acceptance approved: [run 51014505980](https://github.com/yashwantkr002/UDM/actions/runs/51014505980) at `ad555f8` and documentation-head [run 51015158307](https://github.com/yashwantkr002/UDM/actions/runs/51015158307) at `728f6d79e76c12d73f0c9afaac85a72402427262` passed on both pinned OS runners. CR-018 qualified in F01 only, CR-023 F01-scope review accepted; subsequent phase-specific semantic/fixture reviews remain mandatory. 286 original LLD decisions, 530 planned AR/VER IDs, 586 catalog entries (46 scoped historical passes) unchanged; F01-AD IDs are separate additive operational decisions. 25 design-open CRs remain. PR #1 unmerged; final policy-record head requires CI. No review submissions or unresolved threads were returned; mergeability observed, not a substitute for required branch checks. No authenticated branch protection/ruleset visibility: connector lacks that endpoint and settings browser returned signed-out 404, not proof of absence. Verify both classic branch protection and active rules before merge; no settings changed, no merge authorization inferred. F02 implementation remains blocked until foundation integration and CR-002/007 approvals.
