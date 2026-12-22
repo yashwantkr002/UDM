@@ -21,7 +21,7 @@ function familyAnswers(input: unknown): Result<readonly unknown[], NetworkPolicy
     return deny('INVALID_DNS_ANSWER');
   }
   const record = exactRecord(input, ['status', 'addresses']);
-  if (!record || record.status !== 'answers') return deny('INVALID_DNS_ANSWER');
+  if (record?.status !== 'answers') return deny('INVALID_DNS_ANSWER');
   const length: unknown = Array.isArray(record.addresses)
     ? Object.getOwnPropertyDescriptor(record.addresses, 'length')?.value
     : undefined;

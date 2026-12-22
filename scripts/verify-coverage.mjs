@@ -66,7 +66,7 @@ function validateCounts(summary, label) {
 function verifyBarrel(path, summary) {
   const source = readFileSync(join(root, path), 'utf8');
   // A deliberately narrow allowlist: named forwarding exports only, no local behavior.
-  const forwarding = /^(?:\s*export\s*\{[\w\s,]+\}\s*from\s*'\.\/[\w./-]+\.js';\s*)+$/;
+  const forwarding = /^(?:\s*export\s*(?:type\s+)?\{[\w\s,]+\}\s*from\s*'\.\/[\w./-]+\.js';\s*)+$/;
   assert.ok(forwarding.test(source), `Review executable or changed barrel: ${path}`);
   for (const metric of metrics) {
     assert.equal(summary[metric].total, 0, `Unexpected executable ${metric} in barrel: ${path}`);

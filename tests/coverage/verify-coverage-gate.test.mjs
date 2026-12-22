@@ -37,7 +37,10 @@ function exercise(t, mutate, expectedError) {
   }
   copyFileSync(verifier, join(root, 'scripts/verify-coverage.mjs'));
   for (const directory of [contracts, core, network]) {
-    writeFileSync(join(root, directory, 'index.ts'), "export { example } from './fixture.js';\n");
+    writeFileSync(
+      join(root, directory, 'index.ts'),
+      "export { example } from './fixture.js';\nexport type { Example } from './fixture.js';\n",
+    );
     writeFileSync(join(root, directory, 'fixture.ts'), 'export const example = 1;\n');
   }
   const files = {
