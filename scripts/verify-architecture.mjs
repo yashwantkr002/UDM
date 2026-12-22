@@ -320,11 +320,11 @@ try {
     deep: '../../core/src/cycle-a.js',
   };
   for (const [name, specifier] of Object.entries(sdkImports)) {
-    write('packages/extractor-sdk/src/' + name + '.ts', "import '" + specifier + "';\n");
+    write(`packages/extractor-sdk/src/${name}.ts`, `import '${specifier}';\n`);
   }
   const negative = runCruise(fixture);
   for (const name of Object.keys(sdkImports)) {
-    const path = 'packages/extractor-sdk/src/' + name + '.ts';
+    const path = `packages/extractor-sdk/src/${name}.ts`;
     assert.ok(negative.policy.some((item) => item.from === path), path);
   }
   console.log('PASS: SDK rejects platform, transport, browser, engine and private imports');

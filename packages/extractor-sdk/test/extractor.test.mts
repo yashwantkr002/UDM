@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { ok } from '@udm/contracts';
-import { analyzeUrl, ExtractionScope, extractionFailure } from '@udm/core';
+import {
+  analyzeUrl,
+  ExtractionScope,
+  extractionFailure,
+  type BrowserPort,
+  type BrowserSession,
+  type ExtractionContext,
+  type NetworkPort,
+} from '@udm/core';
 import { defineExtractor, SDK_VERSION } from '@udm/extractor-sdk';
 import { test } from 'vitest';
 
@@ -286,7 +294,7 @@ test('UDM-R1-F02-SDK-009 reject invalid or unsupported sources', async () => {
   for (const source of [
     { type: 'unknown' },
     { type: 'direct', url: 'file:///secret' },
-    { type: 'direct', url: stream + '#secret' },
+    { type: 'direct', url: `${stream}#secret` },
     { type: 'direct', url: stream, manifest: stream },
     { type: 'hls', manifest: stream, url: stream },
     { type: 'dash', manifest: 'https://user@media.example/' },
@@ -383,7 +391,7 @@ test('UDM-R1-F02-SDK-013 cancellation and deadline checked before invocation', a
 });
 
 test('UDM-R1-F02-SDK-014 abort a blocked strategy and invalidate retained methods', async () => {
-  let saved;
+  let saved: ExtractionContext;
   const pending = Promise.withResolvers();
   const f = fixture(async (_, context) => {
     saved = context;
@@ -434,7 +442,7 @@ test('UDM-R1-F02-SDK-017 narrow request and response projection', async () => {
       { ...get, headers: {} },
       { ...get, method: 'POST' },
       { ...get, requestUrl: 'bad' },
-      { ...get, requestUrl: stream + '#secret' },
+      { ...get, requestUrl: `${stream}#secret` },
       { ...get, proxy: target },
       { ...get, body: 'secret' },
     ]) {
@@ -498,7 +506,7 @@ test('UDM-R1-F02-SDK-020 scoped navigation and readiness only', async () => {
 test('UDM-R1-F02-SDK-021 lease expires on normal exit and on thrown callback', async () => {
   const f = fixture(async (_, context) => {
     for (const throws of [false, true]) {
-      let retained;
+      let retained: BrowserSession;
       const result = await context.browser.withSession(async (page) => {
         retained = page;
         if (throws) throw new Error(target);
@@ -516,7 +524,7 @@ test('UDM-R1-F02-SDK-021 lease expires on normal exit and on thrown callback', a
 test('UDM-R1-F02-SDK-022 active browser lease revoked on abort or timeout', async () => {
   for (const abort of [true, false]) {
     const pending = Promise.withResolvers();
-    let retained;
+    let retained: BrowserSession;
     const f = fixture(async (_, context) => {
       await context.browser.withSession(async (page) => {
         retained = page;
@@ -537,7 +545,7 @@ test('UDM-R1-F02-SDK-022 active browser lease revoked on abort or timeout', asyn
 });
 
 test('UDM-R1-F02-SDK-023 deny overlapping sessions and escaped ports', async () => {
-  let saved;
+  let saved: BrowserPort;
   const f = fixture(async (_, context) => {
     saved = context.browser;
     value(
@@ -554,8 +562,8 @@ test('UDM-R1-F02-SDK-023 deny overlapping sessions and escaped ports', async () 
 
 test('UDM-R1-F02-SDK-024 suppress late responses and redact adapter errors', async () => {
   const pending = Promise.withResolvers();
-  let late;
-  let replay;
+  let late: ReturnType<NetworkPort['request']>;
+  let replay: Parameters<BrowserPort['withSession']>[0];
   const f = fixture(async (_, context) => {
     value(
       await context.browser.withSession(async (page) => {

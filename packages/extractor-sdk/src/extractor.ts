@@ -60,7 +60,7 @@ export interface SiteExtractor {
 
 function domain(input: unknown): string {
   const host = text(input, 253);
-  const parsed = analyzeUrl('https://' + host + '/');
+  const parsed = analyzeUrl(`https://${host}/`);
   requireValue(parsed.ok && parsed.value.hostname === host);
   return host;
 }
