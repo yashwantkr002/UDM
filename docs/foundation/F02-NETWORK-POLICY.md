@@ -1,6 +1,6 @@
 # F02.03 — Network destination policy
 
-Status: F02.03a implementation candidate; F02.03b and real adapter gates pending. See locked ADR-006/007. This is a technical implementation of those approved decisions, not a new scope authorization.
+Status: F02.03a offline scope technically verified; F02.03b and real adapter gates pending. See locked ADR-006/007. This is a technical implementation of those approved decisions, not a new scope authorization.
 
 ## Package and dependency admission
 
@@ -30,3 +30,5 @@ Review registry snapshots before release and through security update process; a 
 ## Concrete regression scope
 
 UDM-R1-F02-IP-001–010 and UDM-R1-F02-DNS-001–010 under F2-NET-002/003. Fixtures are synthetic numeric values and fake resolver result records; no live endpoints or actual socket. No full rule or production security promotion. CI evidence separately recorded.
+
+2026-12-22 (F02.03a pinned scope evidence): [Foundation CI 51027588733](https://github.com/yashwantkr002/UDM/actions/runs/51027588733) at `719d1d62ca1bf5bcd7fbecf9d9505e1892a30dbc` passed Ubuntu 24.04 x64 job 157543085837 and Windows 2025 x64 job 157543085150. Both: 8 suites, 77/77 unit cases (20 new IP/answer-set cases), same suite re-executed for coverage; 10 coverage control tests; 3 workspace links; strict build/type/public exports, source dependency graph plus 3 new negative dependency checks, lint/format, traceability, audit (0 vulnerabilities reported), clean working tree. Both aggregate counters: 225/225 lines, 280/281 statements, 35/35 functions, 235/236 branches. All executable files meet approved per-file floors. Network address-policy.ts lines 29/29, statements 32/33, functions 7/7, branches 12/13; the unexecuted branch is the fail-start safeguard for an invalid hard-coded range. DNS answer validator 38/38 lines, 50/50 statements, 2/2 functions, 38/38 branches. IP parser 31/31 lines, 41/41 statements, 7/7 functions, 36/36 branches. Retained summary artifacts Linux 17534186868, Windows 17533952929 (expiry 2027-01-05). Earlier CI 51026918848 (lint), 51027165823 (format), 51027354832 (normalized builtin graph edge) failed; corrected without disabling gates. Only 20 cases promoted passed-scoped, to 625 entries (540 planned, 85 historical scoped passes). Original 286 decisions and 530 planned AR/VER records unchanged. F02.03a offline scope verified; F02.03b scope/resolver port/grant, DNS provenance, real transport and production isolation remain unimplemented/unverified. Evidence-record commit requires its own CI; PR #2 remains draft.
