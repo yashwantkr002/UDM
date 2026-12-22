@@ -1,0 +1,10 @@
+{
+  "name": "@udm/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Application core — boundary foundation",
+  "dependencies": {
+    "@udm/contracts": "0.0.0"
+  }
+}
