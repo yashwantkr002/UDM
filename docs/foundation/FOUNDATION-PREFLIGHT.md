@@ -1,6 +1,6 @@
 # F00 / F01 — repository foundation readiness
 As of 2026-12-22 IST. PR identifiers are planning identifiers, not created remote PRs.
-CR-001 is design-approved as ADR-001. F00 documentation and repository preparation can proceed; feature implementation cannot bypass the next applicable gate. A temporary local Git working copy is staged; the user's permanent Windows destination is approved as local Git at `D:\Projects\UDM`. No remote, push or authored commit is created here. The first local documentation commit and execution evidence remain pending. F01.01 bootstrap is prepared. The ZIP contains working-tree files, not .git metadata.
+CR-001 is design-approved as ADR-001. F00 documentation and repository preparation can proceed; feature implementation cannot bypass the next applicable gate. A temporary local Git working copy is staged; the user's permanent Windows destination is approved as local Git at `D:\Projects\UDM`. Initial documentation commit and all 20 file paths verified on GitHub `main`: [`b00cdfed`](https://github.com/yashwantkr002/UDM/commit/b00cdfed655b40adb573441ee8f8f060f3212ecc). F00 repository baseline and F01.01 verified by remote commit evidence; local clean status and Git author configuration were not independently observed. F01.02 preflight started on `chore/f01-foundation`. The ZIP contains working-tree files, not .git metadata.
 
 ## Blocker ownership (earliest dependent phase)
 19 open P0 and 8 open P1 = 27 open items. Each is listed once below; later dependencies remain in the main roadmap.
@@ -22,12 +22,11 @@ CR-001 is design-approved as ADR-001. F00 documentation and repository preparati
 - [x] Prepare repo-ready worktree with minimal Git hygiene files.
 - [x] Establish a temporary Git index for review (local staging only).
 - [x] Confirm actual repository destination: local Windows `D:\Projects\UDM`; initial `main` branch per confirmed foundation plan.
-- [ ] Verify local Git author configuration before the commit; do not invent identity.
-- [ ] Import/commit reviewed documentation to that destination and record commit evidence.
+- [x] Initial baseline commit and 20 expected file paths verified on GitHub `main` (`b00cdfed`). Local identity configuration is not independently verified; no identity was invented.
 - [x] Review CR-018/023 and record unresolved status/gates; user requested F01.01 start.
 - [ ] Resolve CR-018/023 before F01 foundation acceptance/merge; neither is implicitly approved.
 
-F00 planning complete. F00 execution gate and F01.01 verification pending local import/commit. See [Windows setup](WINDOWS-REPOSITORY-SETUP.md).
+F00 and F01.01 repository baseline verified through initial remote commit. CR-018/023 remain OPEN as F01 acceptance blockers. F01.02 compatibility spike in progress. See [Windows setup](WINDOWS-REPOSITORY-SETUP.md).
 
 ### CR-018 — toolchain preflight (observations, not pins)
 Current scratch host commands observed:
@@ -39,6 +38,27 @@ Host versions are observations only, not mandatory production versions.
 
 F01 must record supported runtime selection and exact tested npm/Turbo/TypeScript/test/architecture-tool versions, engine constraints, lockfile, clean `npm ci`, build/typecheck/lint/boundaries/unit gates on target development platform and CI. Record Windows/Linux differences before cross-platform claims. Database/Redis/worker integration proofs occur before F03 admission; media/browser/native version spikes must close before respective feature gate. Do not claim package version compatibility based on presence of executables.
 
+### F01.02 — candidate evaluation (2026-12-22)
+No exact package versions are locked. Node.js official release list shows 24 and 26 as LTS. Prefer the Node 24 LTS line as a conservative first candidate; if Windows already uses 26 LTS, compare via package engine metadata and actual same-version Windows/CI tests before a final decision. Do not infer target host versions from scratch host. TypeScript current download page reports 7.1; candidate selection must check compatibility with tooling and Node rather than automatically choosing latest. Turbo supports npm workspace/lockfile workflows and Windows/Linux binaries. Use project-local pinned TS and tooling, npm lockfile and clean install verification; global tools are not required.
+
+Sources (checked 2026-12-22): [Node release status](https://nodejs.org/en/about/previous-releases), [TS installation](https://www.typescriptlang.org/download/), [Turborepo support policy](https://turborepo.dev/docs/support-policy), [npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci/).
+
+Read-only Windows environment and candidate metadata collection (no install, no repo mutation):
+```powershell
+Set-Location -LiteralPath 'D:\Projects\UDM'
+git status --short --branch
+git rev-parse --show-toplevel
+node --version
+npm --version
+git --version
+node -p "process.platform + ' ' + process.arch"
+foreach ($name in @('typescript','turbo','vitest','dependency-cruiser')) {
+  Write-Host "=== $name ==="
+  npm view "$name@latest" version engines peerDependencies --json --registry=https://registry.npmjs.org
+}
+```
+Do not paste credentials or npm config. Metadata lists candidates, not test results. After collecting output, propose exact pins, matching @types/node, lint/format tool choices and support ranges; test a minimal workspace in an isolated branch via a real npm lockfile, clean install, build/typecheck/unit and dependency-boundary checks on Windows and CI. Resolve CR-023 separately before F01 acceptance. Main branch remains unchanged pending reviewed PR.
+
 ### CR-023 — traceability preflight
 - Baseline 286 decision IDs and 530 continuous unique AR IDs; 530 planned verification rows.
 - Arithmetic correction: eight API scenario groups total 75, not 76 (8+10+12+5+8+12+10+10).
@@ -46,7 +66,7 @@ F01 must record supported runtime selection and exact tested npm/Turbo/TypeScrip
 - Add concrete test case IDs, decision-to-rule-to-test links and acceptance evidence as implemented. Verify stable identifiers and no duplicates. Original AR IDs remain intact.
 CR-023 remains open until the catalog approach is approved and validated. No application test evidence exists.
 
-## Planned first implementation PR (PR-002 / F01, F01.01 bootstrap in progress; toolchain and code not started)
+## Planned first implementation PR (PR-002 / F01, F01.01 verified; F01.02 compatibility spike in progress)
 1. Confirm toolchain candidate matrix and repo target; pin verified project versions.
 2. Root package.json with private workspaces; npm lockfile and Turbo task graph.
 3. Shared strict TypeScript configuration, minimal application/package boundaries; avoid creating unused feature skeletons merely to appear complete.
