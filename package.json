@@ -24,6 +24,7 @@
     "architecture:verify": "npm run build && node scripts/verify-architecture.mjs",
     "test": "npm run test:unit",
     "test:unit": "npm run build && vitest run --config vitest.config.mts",
+    "coverage:measure": "node scripts/verify-coverage.mjs provider && vitest run --config vitest.coverage.config.mts --coverage && node scripts/verify-coverage.mjs report",
     "lint": "biome lint --error-on-warnings .",
     "format:check": "biome format .",
     "format:write": "biome format --write .",
