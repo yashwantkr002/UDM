@@ -94,11 +94,22 @@ jobs:
       - name: Package-owned unit tests
         run: npm test
 
-      - name: Measure source coverage and verify report scope
-        run: npm run coverage:measure
+      - name: Exercise coverage gate controls
+        run: npm run coverage:controls
+
+      - name: Measure source coverage and enforce per-file floors
+        run: npm run coverage:verify
 
       - name: Record measured coverage summary
         run: cat coverage/foundation/coverage-summary.json
+
+      - name: Retain coverage summary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: foundation-coverage-${{ matrix.os }}
+          path: coverage/foundation/coverage-summary.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Dependency vulnerability audit
         run: npm audit --audit-level=high --registry=https://registry.npmjs.org

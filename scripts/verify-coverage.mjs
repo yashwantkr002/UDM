@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const provider = '@vitest/coverage-v8';
 const requiredVersion = '5.1.2';
-const metrics = ['lines', 'statements', 'functions', 'branches'];
+const floors = Object.freeze({ lines: 90, statements: 90, functions: 90, branches: 85 });
+const metrics = Object.keys(floors);
 const sourceRoots = ['packages/contracts/src', 'packages/core/src'];
 const barrels = new Set(sourceRoots.map((directory) => `${directory}/index.ts`));
 
@@ -41,6 +42,9 @@ function sourceFiles() {
       }
     }
   }
+  for (const barrel of barrels) {
+    assert.ok(expected.has(barrel), `Missing foundation entrypoint: ${barrel}`);
+  }
   assert.ok(expected.size > barrels.size, 'No executable foundation sources found');
   return expected;
 }
@@ -59,7 +63,30 @@ function validateCounts(summary, label) {
   }
 }
 
-function verifyReport() {
+function verifyBarrel(path, summary) {
+  const source = readFileSync(join(root, path), 'utf8');
+  // A deliberately narrow allowlist: named forwarding exports only, no local behavior.
+  const forwarding = /^(?:\s*export\s*\{[\w\s,]+\}\s*from\s*'\.\/[\w./-]+\.js';\s*)+$/;
+  assert.ok(forwarding.test(source), `Review executable or changed barrel: ${path}`);
+  for (const metric of metrics) {
+    assert.equal(summary[metric].total, 0, `Unexpected executable ${metric} in barrel: ${path}`);
+  }
+}
+
+function verifyThresholds(summary, path) {
+  for (const metric of metrics) {
+    const { total, covered } = summary[metric];
+    if (total === 0) {
+      continue;
+    }
+    assert.ok(
+      covered / total >= floors[metric] / 100,
+      `Coverage below ${floors[metric]}%: ${path} ${metric} (${covered}/${total})`,
+    );
+  }
+}
+
+function verifyReport(enforceThresholds = false) {
   const expected = sourceFiles();
   const { total, ...files } = readJson('coverage/foundation/coverage-summary.json');
   const seen = new Set();
@@ -70,15 +97,18 @@ function verifyReport() {
     assert.ok(!seen.has(path), `Duplicate coverage source: ${path}`);
     seen.add(path);
     validateCounts(summary, path);
-    if (!barrels.has(path)) {
+    if (barrels.has(path)) {
+      verifyBarrel(path, summary);
+    } else {
       assert.ok(summary.lines.total > 0, `Missing executable line counters: ${path}`);
       assert.ok(summary.statements.total > 0, `Missing executable statement counters: ${path}`);
+      if (enforceThresholds) {
+        verifyThresholds(summary, path);
+      }
     }
   }
   for (const path of expected) {
-    if (!barrels.has(path)) {
-      assert.ok(seen.has(path), `Coverage report missing source: ${path}`);
-    }
+    assert.ok(seen.has(path), `Coverage report missing source: ${path}`);
   }
   for (const metric of metrics) {
     const sum = Object.values(files).reduce(
@@ -93,7 +123,11 @@ function verifyReport() {
     console.log(`${metric}: ${sum.covered}/${sum.total}`);
   }
   console.log(`PASS: source coverage scope verified (${seen.size} reported files)`);
-  console.log('Measurement only; acceptance thresholds are not active yet.');
+  if (enforceThresholds) {
+    console.log('PASS: per-file floors (90% lines/statements/functions, 85% branches)');
+  } else {
+    console.log('Measurement only; use coverage:verify to enforce per-file floors.');
+  }
 }
 
 switch (process.argv[2]) {
@@ -103,6 +137,9 @@ switch (process.argv[2]) {
   case 'report':
     verifyReport();
     break;
+  case 'thresholds':
+    verifyReport(true);
+    break;
   default:
-    throw new Error('Expected provider or report');
+    throw new Error('Expected provider, report or thresholds');
 }
