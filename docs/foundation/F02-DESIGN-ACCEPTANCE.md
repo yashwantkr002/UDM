@@ -1,6 +1,6 @@
 # F02.01 — Routing and security design acceptance
 
-Status: APPROVED / LOCKED, 2026-12-22 IST. F01 accepted on protected main at `bcc595e0bd818ef22b263f4e09363b770c291cd0`, merged PR #1; [post-merge CI 51019056878](https://github.com/yashwantkr002/UDM/actions/runs/51019056878) passed both pinned runners. Owner approved CR-002/007 and all F02-AD-001–012. F02.02 authorized; no F02 implementation evidence yet.
+Status: APPROVED / LOCKED, 2026-12-22 IST. F01 accepted on protected main at `bcc595e0bd818ef22b263f4e09363b770c291cd0`, merged PR #1; [post-merge CI 51019056878](https://github.com/yashwantkr002/UDM/actions/runs/51019056878) passed both pinned runners. Owner approved CR-002/007 and all F02-AD-001–012. F02.02 pure synchronous URL Analyzer implemented and scoped technical verification passed; F02.03 pending.
 
 ## Approved design scope
 
@@ -8,7 +8,7 @@ Status: APPROVED / LOCKED, 2026-12-22 IST. F01 accepted on protected main at `bc
 - [ADR-007 CR-007](../adr/ADR-007-NETWORK-DESTINATION-SECURITY.md): F02-AD-007–012.
 - Reviewed F02-applicable LLD-002/003/004/005 and LLD-013 rule groups against original wording, with future Browser Engine aspects intentionally phase-gated. Specific decisions below refer to existing rule IDs; this is proposed concrete fixture planning, not historical provenance and not a rule verification promotion.
 
-## Concrete acceptance scenarios (planned, NOT RUN)
+## Concrete acceptance scenarios (F02.02 scoped cases executed; other scenarios planned)
 
 These IDs are new planning identifiers for this proposal; before dependent implementation, adopt appropriate stable concrete catalog entries under ADR-003 with authoritative VER mappings, test source, evidence/status and verifier reviewed. No historical or original AR/VER IDs repurposed. "Unit" means deterministic controlled inputs/fakes, not a real network proof. For a rejected input/route assert no resolver/dialer/inspector call; for address denial assert no transport, and for peer mismatch assert no request bytes written. All failures sanitized/no raw URL or secrets.
 
@@ -48,7 +48,7 @@ Additional inputs, fixtures, exact source test names and mapping review required
 | Work item | Deliverable | Gate |
 |---|---|---|
 | F02.01 | ADR-006/007 approved and locked; fixture and package admission plan | COMPLETE — owner approved both CRs and 12 decisions |
-| F02.02 | Pure URL analyzer + typed immutable contract, cancellation/deadline handling at async boundaries; tested source | F2-URL-001–005; no network access, no Node import in portable core; async cancellation/deadline deferred to actual async boundaries |
+| F02.02 | Pure URL analyzer + typed immutable contract, cancellation/deadline handling at async boundaries; tested source | PASS (scoped) — F2-URL-001–005; no network access, no Node import in portable core; async cancellation/deadline deferred to actual async boundaries |
 | F02.03 | Network policy/ports, IP classification, DNS answer/attempt grants and resource policy | F2-NET-001–004; tests deny missing or ambiguous capability |
 | F02.04 | Safe HTTP transport behind ports; controlled actual-socket/TLS tests, manual redirects, cancellation and bounded body | F2-NET-005–011 and F2-URL-006; no claim of production egress until environment proven |
 | F02.05 | Extractor SDK contracts + compatibility, typed source output and restricted browser port, no raw infra | F2-SDK-001/F2-BR-001 port scope; later real browser implementation gated |
@@ -63,3 +63,5 @@ The new PR is a draft branch from F01 main. Nothing is merged into protected mai
 ## F02.02 concrete catalog admission
 
 `UDM-R1-F02-URL-001`–`019` expand F2-URL-001–005 in the versioned catalog. The test source will be `packages/core/test/url-analyzer.test.mts`. Scope is pure synchronous syntax and immutable resource identity; host permission, DNS, cancellation/deadline at actual async boundaries and redirects are not verified by these cases. Configurable input length is bounded by the approved 8192-code-unit maximum; reject malformed policy rather than defaulting it. Internal `fragment` holds the original suffix including `#` when present. Explicit decimal scheme-default ports normalize away; colon without digits is invalid. Portable core uses a module-local narrow WHATWG URL declaration rather than enabling Node/DOM ambient types; no runtime dependency is added. Platform runtime support must be qualified before admitting another engine host. All 19 cases planned pending exact pinned CI execution.
+
+2026-12-22 (F02.02 pinned technical verification): [Foundation CI 51023814371](https://github.com/yashwantkr002/UDM/actions/runs/51023814371) at `bb657f2bd29325cbd4a90072d6352ca3b5cc959f` passed both Ubuntu 24.04 x64 (job 157530229237) and Windows 2025 x64 (job 157530228518). Both jobs: six unit suites, 57/57 tests including all 19 new URL Analyzer fixtures; strict build/type/public export and architecture checks, lint/format, traceability and negative cases, 10 coverage controls, audit (0 vulnerabilities reported) and clean status. Both source coverage runs executed the same 57 unit tests; URL analyzer measured 56/56 lines, 72/72 statements, 6/6 functions, 79/79 branches; aggregate 103/103 lines, 126/126 statements, 15/15 functions, 119/119 branches across six executable files + two forwarding barrels. Coverage artifact IDs Linux 17532412208, Windows 17532610841; 14-day retention to 2027-01-05. Prior runs 51023408152 (test fixture global name lint) and 51023603621 (format) failed and were corrected without disabling any gate. Mark only UDM-R1-F02-URL-001–019 passed-scoped with exact source/commit/run evidence. Catalog 605 entries: 540 planned, 65 historical scoped passes. All 286 original LLD decisions and 530 planned AR/VER pairs preserved. F02.02 pure syntax scope technically verified, F02.03 destination policy next; no network, route, cancellation at async boundaries, production egress or download capability verified. Evidence-record commit requires its own CI. PR #2 remains draft.
