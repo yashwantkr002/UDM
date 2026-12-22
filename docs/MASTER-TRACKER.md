@@ -12,7 +12,7 @@ Snapshot: 2026-12-22 (IST). Source: explicit approvals in the UDM design convers
 | LLD-002 Module Boundaries | 7 | AR-014–AR-024 | Locked | Foundation scope implemented; feature rules planned |
 | LLD-003 Extractor SDK | 10 | AR-025–AR-038 | Locked | Not started |
 | LLD-004 Extractor Registry | 11 | AR-039–AR-053 | Locked | Not started |
-| LLD-005 URL Analyzer | 12 | AR-054–AR-073 | Locked | F02.02 authorized; implementation pending |
+| LLD-005 URL Analyzer | 12 | AR-054–AR-073 | Locked | F02.02 implementation candidate; verification pending |
 | LLD-006 Browser Engine | 14 | AR-074–AR-097 | Locked | Not started |
 | LLD-007 Media Format Engine | 15 | AR-098–AR-122 | Locked | Not started |
 | LLD-008 Download Engine | 17 | AR-123–AR-155 | Locked | Not started |
@@ -1085,3 +1085,5 @@ CR-018 foundation compatibility evidence ready for review; staged qualification 
 | F02-AD-010 | Every redirect/request/retry/manifest/segment/source refresh uses the same policy pipeline and original scope/budget; credentials and sensitive diagnostics excluded. | Locked |
 | F02-AD-011 | Browser and native media boundaries require real execution isolation/egress proof; unavailable where isolation cannot be guaranteed; test-specific fixtures never relax production policy. | Locked |
 | F02-AD-012 | Bounded resource policy, fail-closed cancellation/cleanup and mandatory denial-path, actual-socket and architecture tests before trusting any network feature. | Locked |
+
+2026-12-22 (F02.02 implementation candidate): pure `@udm/core` URL Analyzer and its public types, 19 planned catalog unit cases, compiled export/type checks and architecture edge added on PR #2. No new dependency, no network or extractor behavior. Local scratch Node 24.24.0 results under a Node assertion adapter (not pinned Vitest) passed all 19 fixtures and runtime export smoke; catalog structural gate passed (605 entries, 559 planned, 46 historical scoped passes). Actual pinned Windows/Linux CI and coverage evidence pending before accepting or promoting scoped cases. All 530 AR/VER remain planned.

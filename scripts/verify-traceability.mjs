@@ -175,10 +175,22 @@ function validate(baseline, matrix, catalog) {
       assert.equal(scope, trace[4], `Rule intent workstream drift: ${id}`);
     } else if (kind !== 'decision-intent') {
       assert.ok(
-        (kind === 'unit' && /^FND-UNIT-\d{3}$/.test(id)) ||
+        (kind === 'unit' && /^(?:FND-UNIT|UDM-R1-F02-URL)-\d{3}$/.test(id)) ||
           (kind === 'architecture' && /^UDM-R1-FND-ARCH-\d{3}$/.test(id)),
         `Unsupported case ID or kind: ${id}`,
       );
+    }
+
+    if (id.startsWith('UDM-R1-F02-URL-')) {
+      assert.equal(kind, 'unit', `Wrong URL case layer: ${id}`);
+      assert.match(scope, /^F02\.02 syntax only \/ F2-URL-00[1-5]$/, 'Invalid F02 URL case scope');
+      if (status !== 'planned') {
+        assert.equal(
+          source,
+          'packages/core/test/url-analyzer.test.mts',
+          `Wrong URL test source: ${id}`,
+        );
+      }
     }
 
     if (status === 'planned') {
@@ -301,5 +313,13 @@ reject(
     row[8] = '';
   },
   /Invalid tested commit/,
+);
+reject(
+  'invalid F02 URL case scope',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-URL-001');
+    row[4] = 'production network verified';
+  },
+  /Invalid F02 URL case scope/,
 );
 console.log('Traceability verification passed.');

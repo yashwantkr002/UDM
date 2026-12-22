@@ -1,13 +1,18 @@
 import { err, foundationFailure, ok, type FoundationFailure, type Result } from '@udm/contracts';
 import {
+  analyzeUrl,
+  DEFAULT_URL_INPUT_POLICY,
   OperationContextFactory,
   parseOperationConfig,
   readUtcTimestamp,
+  type AnalyzedUrl,
   type Clock,
   type ClockError,
   type IdGenerator,
   type OperationConfig,
   type OperationContext,
+  type UrlFailure,
+  type UrlInputPolicy,
 } from '@udm/core';
 
 export const clock: Clock = { now: () => new Date('2026-01-01T00:00:00.000Z') };
@@ -79,3 +84,22 @@ export function readonlyContracts(
   // @ts-expect-error Raw causes are intentionally excluded.
   return failure.cause;
 }
+
+
+export const analyzed: Result<AnalyzedUrl, UrlFailure> = analyzeUrl(
+  'https://media.example/video?token=value',
+  DEFAULT_URL_INPUT_POLICY,
+);
+export function readonlyUrlContracts(url: AnalyzedUrl, policy: UrlInputPolicy, failure: UrlFailure) {
+  // @ts-expect-error The normalized hostname is readonly.
+  url.hostname = 'other.example';
+  // @ts-expect-error No mutable URL or network grant is part of analyzed data.
+  url.grant;
+  // @ts-expect-error The policy is readonly.
+  policy.maxInputLength = 10;
+  // @ts-expect-error Errors must not contain raw input.
+  return failure.input;
+}
+// @ts-expect-error Core URL analyzer is not available through a deep import.
+import type { AnalyzedUrl as HiddenUrl } from '@udm/core/dist/url-analyzer.js';
+export type ForbiddenUrlImport = HiddenUrl;

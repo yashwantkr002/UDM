@@ -158,7 +158,14 @@ expectEdge(
   './operation-config.js',
   'packages/core/src/operation-config.ts',
 );
-for (const filename of ['clock.ts', 'operation-config.ts', 'operation-context.ts']) {
+expectEdge(
+  root,
+  positive.report,
+  'packages/core/src/index.ts',
+  './url-analyzer.js',
+  'packages/core/src/url-analyzer.ts',
+);
+for (const filename of ['clock.ts', 'operation-config.ts', 'operation-context.ts', 'url-analyzer.ts']) {
   const module = positive.report.modules.find(
     (entry) => graphPath(root, entry.source) === `packages/core/src/${filename}`,
   );

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { err, foundationFailure, ok } from '@udm/contracts';
-import { OperationContextFactory, readUtcTimestamp } from '@udm/core';
+import { analyzeUrl, OperationContextFactory, readUtcTimestamp } from '@udm/core';
 
 assert.deepEqual(ok(42), { ok: true, value: 42 });
 assert.deepEqual(err('example'), { ok: false, error: 'example' });
@@ -45,3 +45,13 @@ await assert.rejects(import('@udm/contracts/dist/failure.js'), {
   code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
 });
 console.log('PASS: Node composition smoke and new deep imports rejected');
+
+const url = analyzeUrl('HTTPS://media.example:443/video%2Fpart?k=1&k=2#nav');
+assert.ok(url.ok);
+assert.equal(url.value.requestUrl, 'https://media.example/video%2Fpart?k=1&k=2');
+assert.equal(url.value.fragment, '#nav');
+assert.ok(Object.isFrozen(url.value));
+await assert.rejects(import('@udm/core/dist/url-analyzer.js'), {
+  code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+});
+console.log('PASS: compiled immutable URL analyzer and private deep import rejected');
