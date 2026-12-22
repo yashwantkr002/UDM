@@ -19,7 +19,8 @@
     "graph:verify": "turbo run workspace:check --cache=local:rw",
     "build": "turbo run build --cache=local:rw",
     "typecheck": "turbo run typecheck --cache=local:rw",
-    "types:verify": "npm run build && tsc --project tests/types/tsconfig.json && node scripts/verify-compiled-exports.mjs"
+    "types:verify": "npm run build && tsc --project tests/types/tsconfig.json && node scripts/verify-compiled-exports.mjs",
+    "architecture:verify": "npm run build && node scripts/verify-architecture.mjs"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
