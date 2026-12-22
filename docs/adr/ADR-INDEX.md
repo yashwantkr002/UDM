@@ -1,9 +1,11 @@
 # Architecture decision record index
-The locked decision register is ../MASTER-TRACKER.md. The 28 tracked consolidation items are in CONSOLIDATION-REVIEW.md. One amendment is approved and locked; 27 remain open.
+The locked decision register is ../MASTER-TRACKER.md. The 28 tracked consolidation items are in CONSOLIDATION-REVIEW.md. Three amendments are approved and locked (25 design items open); CR-023 validation remains pending.
 
 | ADR | Related CR | Status | Evidence |
 |---|---|---|---|
 | [ADR-001](ADR-001-DIRECT-MEDIA-ROUTING.md) | CR-001 | Approved / Locked | Implementation and verification planned |
+| [ADR-002](ADR-002-STAGED-TOOLCHAIN-QUALIFICATION.md) | CR-018 | Approved / Locked | F01 toolchain verified; mandatory later phase qualifications |
+| [ADR-003](ADR-003-VERSIONED-REGRESSION-CATALOG.md) | CR-023 | Approved / Locked | Catalog and local gate implemented; pinned CI and mapping review pending |
 
  For each approved CR, create ADR-NNN with:
 - status, date, owner, related CR and impacted prior decisions/rules;

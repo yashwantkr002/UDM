@@ -3,10 +3,10 @@ As of 2026-12-22 IST. PR identifiers are planning identifiers, not created remot
 CR-001 is design-approved as ADR-001. F00 documentation and repository preparation can proceed; feature implementation cannot bypass the next applicable gate. A temporary local Git working copy is staged; the user's permanent Windows destination is approved as local Git at `D:\Projects\UDM`. Initial documentation commit and all 20 file paths verified on GitHub `main`: [`b00cdfed`](https://github.com/yashwantkr002/UDM/commit/b00cdfed655b40adb573441ee8f8f060f3212ecc). F00 repository baseline and F01.01 verified by remote commit evidence; local clean status and Git author configuration were not independently observed. F01.02 preflight started on `chore/f01-foundation`. The ZIP contains working-tree files, not .git metadata.
 
 ## Blocker ownership (earliest dependent phase)
-19 open P0 and 8 open P1 = 27 open items. Each is listed once below; later dependencies remain in the main roadmap.
+17 design-open P0 and 8 design-open P1 = 25 open items. CR-018/023 design approved as ADR-002/003; F01 acceptance verification still gated. Earliest dependent phase ownership below.
 | Gate | Open CRs | Next action |
 |---|---|---|
-| F01 foundation | CR-018 P0, CR-023 P0 | Run compatibility spike and reconcile traceability. Start the spike without asserting approval or passing tests; close before foundation acceptance/merge. |
+| F01 foundation | CR-018 / CR-023 (design locked) | ADR-002 foundation pins verified, later tooling phase-gated; ADR-003 catalog implemented, local validation passed, pinned CI and mapping review pending. Close acceptance before merge. |
 | F02 routing / security | CR-002 P0, CR-007 P0 | Approve routing/network and destination contracts; produce controlled deny-path evidence before claiming usable extraction. |
 | F03 durable infrastructure | CR-003/004/005/010/011/012/015/025/027/028 P0 | Resolve exact contracts and schema, retention, lifecycle, transactions and authorization before dependent implementation. |
 | F04 vertical slice | CR-006 P1, CR-008/009/013/026 P0, CR-017 P1 | Define format confidence, resume identity, publish/cleanup, delivery, processing and disk budgets; require fixture proof. |
@@ -24,9 +24,10 @@ CR-001 is design-approved as ADR-001. F00 documentation and repository preparati
 - [x] Confirm actual repository destination: local Windows `D:\Projects\UDM`; initial `main` branch per confirmed foundation plan.
 - [x] Initial baseline commit and 20 expected file paths verified on GitHub `main` (`b00cdfed`). Local identity configuration is not independently verified; no identity was invented.
 - [x] Review CR-018/023 and record unresolved status/gates; user requested F01.01 start.
-- [ ] Resolve CR-018/023 before F01 foundation acceptance/merge; neither is implicitly approved.
+- [x] Explicit CR-018/023 decision approvals recorded in ADR-002/003.
+- [ ] Verify new traceability gate on pinned CI and review mappings before F01 foundation acceptance/merge.
 
-F00 and F01.01 repository baseline verified through initial remote commit. CR-018/023 remain OPEN as F01 acceptance blockers. F01.02 compatibility spike in progress. See [Windows setup](WINDOWS-REPOSITORY-SETUP.md).
+F00 and F01.01 repository baseline verified through initial remote commit. CR-018/023 design decisions are now approved (ADR-002/003), with F01 acceptance still gated by pinned traceability CI, mapping review and remaining foundation requirements. The F01.02 compatibility spike and earlier evidence below are historical. See [Windows setup](WINDOWS-REPOSITORY-SETUP.md).
 
 ### CR-018 — toolchain preflight (observations, not pins)
 Current scratch host commands observed:
@@ -136,7 +137,7 @@ F01.09 introduces Foundation CI on pull requests targeting main and pushes to ma
 
 2026-12-22 (F01.09 verified): GitHub [Foundation CI run 50998467352](https://github.com/yashwantkr002/UDM/actions/runs/50998467352) attempt 1 succeeded on PR #1 at `9ac6db5b91b38f71076c51f423a9af291b4cfe55`, completed 07:17:38 UTC (12:47:38 IST). Both job summaries and logs inspected: Windows 2025 x64 job 157445555088; Ubuntu 24.04 x64 job 157445555317. Each ran exact Node 26.15.0/npm 12.2.0 and the seven pinned development packages; clean npm ci, workspace checks, lint/format, graph preview, 2/2 cold workspace tasks (0 cached), 2/2 repeat hits, build, typecheck, compiled public contracts (both deep imports rejected), real source graph with zero violations and all seven negative boundary checks (including type-only reverse and physical dist bypass), two Vitest suites (9 Result + 7 Clock tests, 16/16 per runner), npm audit (0 vulnerabilities reported) and clean working tree all passed. This proves the current foundation scope, not all future packages or platform/production/security behavior. User supplied a clean, fast-forward synchronized local status at the tested head.
 
-### CR-023 — traceability preflight
+### CR-023 — historical traceability preflight (superseded by ADR-003)
 - Baseline 286 decision IDs and 530 continuous unique AR IDs; 530 planned verification rows.
 - Arithmetic correction: eight API scenario groups total 75, not 76 (8+10+12+5+8+12+10+10).
 - Original exact regression scenario mapping is not proven in reconstructed baseline. Do not manufacture historical case names or claim exact mapping. Recover it from source conversation if available, or seek explicit approval for a new versioned regression catalog retaining stable VER-AR-NNN identifiers.
@@ -152,8 +153,13 @@ CR-023 remains open until the catalog approach is approved and validated. No app
 6. Record commands, actual test outputs and commit; do not start F02 until prerequisite ADRs and test gates are met.
 
 
-### CR-018 / CR-023 decision proposals (not approved)
+### CR-018 / CR-023 historical decision proposals (later approved by ADR-002/003)
 
 - **CR-018:** approve the exact foundation-only toolchain proven by CI: Node 26.15.0, npm 12.2.0, TS 7.1.2, Turbo 2.11.17, Vitest 5.1.2, Vite 8.4.5, dependency-cruiser 18.9.1, @types/node 26.6.12, Biome 2.6.11. Supported evidence scope Windows/Linux x64. Retain exact manifest and lockfile, clean CI and reviewed dependency changes. Qualify DB/Prisma/Redis/queue at F03; browser and media tooling before their first dependent feature (F04/F05); client tools and actual platforms before F06–F10. No production deployment or cross-platform guarantee. The broader CR-018 scope needs explicit agreement to this staged qualification approach; no silent closure.
 - **CR-023:** baseline audit of the master tracker and CSV found 286 unique continuous decision IDs within 15 groups, 530 unique continuous AR IDs, 530 unique matching VER-AR IDs, exact rule wording, valid row widths, zero ID/wording mismatches. All 530 rows remain planned and all 530 have group-only decision links awaiting exact mapping. The eight API scenario groups total 75, not 76. Original REG identifiers and exact case mapping are not proven in the reconstructed sources. Recommend explicitly approving a separate versioned replacement catalog with new non-colliding identifiers, preserving historic labels when recoverable, all original AR/VER IDs, and foundation case IDs. Add exact decision-to-AR-to-case links, check IDs and referential integrity, and record scoped execution evidence; never equate a proposed case with a passing test. CR-023 cannot close merely on accepting the naming approach: implement and validate the catalog and mapping before F01 acceptance.
 - **Remaining F01:** review required shared errors/config/composition root scope, coverage policy and test evidence/traceability gate against locked LLD; no empty feature skeletons or new libraries without demonstrated need. Do not merge PR #1 or start F02 until acceptance gates and blocker decisions are resolved.
+
+
+### F01.10 — explicit approvals and acceptance work (2026-12-22)
+
+The above proposals are superseded by explicit user approval recorded in [ADR-002](../adr/ADR-002-STAGED-TOOLCHAIN-QUALIFICATION.md) and [ADR-003](../adr/ADR-003-VERSIONED-REGRESSION-CATALOG.md). Current state: 25 design-open CRs; F01 toolchain qualified only for the actual foundation scope. 564 catalog entries: 530 rule intents, 10 decision-only intents, 16 existing FND-UNIT cases and 8 scoped architecture checks (one positive and seven negative). 540 planned, 24 historical scoped passes; no full AR promoted. Local traceability gate passed on Node 24.24.0 (scratch, not pinned CI); malformed CSV and 13 in-memory negative mutations rejected. Newly required `npm run traceability:verify` in CI; actual two-runner execution and semantic mapping review pending. All original AR/VER statuses planned. Continue with shared errors/config and composition-root scope review, coverage policy and acceptance evidence; no F02 feature starts and no merge yet.

@@ -67,6 +67,9 @@ jobs:
       - name: Verify lint and formatting
         run: npm run quality:verify
 
+      - name: Verify baseline traceability and negative catalog cases
+        run: npm run traceability:verify
+
       - name: Inspect workspace task graph
         run: npm run graph:preview
 
