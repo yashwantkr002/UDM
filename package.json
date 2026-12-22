@@ -1,0 +1,45 @@
+{
+  "name": "udm",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Universal Media Downloader — monorepo foundation",
+  "packageManager": "npm@12.2.0",
+  "engines": {
+    "node": "26.15.0",
+    "npm": "12.2.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "toolchain:versions": "node --version && npm --version && tsc --version && turbo --version && vitest --version && depcruise --version && vite --version && biome --version",
+    "workspaces:verify": "node scripts/verify-workspaces.mjs",
+    "graph:preview": "turbo run workspace:check --dry=json --cache=local:rw",
+    "graph:verify": "turbo run workspace:check --cache=local:rw",
+    "build": "turbo run build --cache=local:rw",
+    "typecheck": "turbo run typecheck --cache=local:rw",
+    "types:verify": "npm run build && tsc --project tests/types/tsconfig.json && node scripts/verify-compiled-exports.mjs",
+    "traceability:verify": "node scripts/verify-traceability.mjs",
+    "architecture:verify": "npm run build && node scripts/verify-architecture.mjs",
+    "test": "npm run test:unit",
+    "test:unit": "npm run build && vitest run --config vitest.config.mts",
+    "coverage:measure": "node scripts/verify-coverage.mjs provider && vitest run --config vitest.coverage.config.mts --coverage && node scripts/verify-coverage.mjs report",
+    "coverage:verify": "npm run coverage:measure && node scripts/verify-coverage.mjs thresholds",
+    "coverage:controls": "node --test tests/coverage/verify-coverage-gate.test.mjs",
+    "lint": "biome lint --error-on-warnings .",
+    "format:check": "biome format .",
+    "format:write": "biome format --write .",
+    "quality:verify": "npm run lint && npm run format:check"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
+    "dependency-cruiser": "18.9.1",
+    "turbo": "2.11.17",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}

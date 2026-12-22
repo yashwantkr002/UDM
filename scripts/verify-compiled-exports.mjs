@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { err, foundationFailure, ok } from '@udm/contracts';
+import { OperationContextFactory, readUtcTimestamp } from '@udm/core';
+
+assert.deepEqual(ok(42), { ok: true, value: 42 });
+assert.deepEqual(err('example'), { ok: false, error: 'example' });
+console.log('PASS: contracts compiled public export');
+
+const fixed = '2026-01-01T00:00:00.000Z';
+assert.deepEqual(readUtcTimestamp({ now: () => new Date(fixed) }), ok(fixed));
+assert.deepEqual(
+  readUtcTimestamp({ now: () => new Date(Number.NaN) }),
+  err('INVALID_CLOCK_READING'),
+);
+console.log('PASS: core compiled public export and deterministic clock');
+
+await assert.rejects(import('@udm/contracts/dist/result.js'), {
+  code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+});
+await assert.rejects(import('@udm/core/dist/clock.js'), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
+console.log('PASS: both runtime deep imports rejected');
+
+// Node-only composition smoke: adapters remain outside platform-neutral core.
+// The actual API/worker composition roots arrive with their executable hosts.
+const composed = OperationContextFactory.create(
+  { timeoutMs: 1000 },
+  { now: () => new Date() },
+  { next: randomUUID },
+);
+assert.ok(composed.ok);
+const context = composed.value.createContext();
+assert.ok(context.ok);
+assert.equal(Date.parse(context.value.deadlineAt) - Date.parse(context.value.startedAt), 1000);
+assert.equal(context.value.operationId.length, 36);
+assert.ok(Object.isFrozen(context.value));
+assert.deepEqual(
+  OperationContextFactory.create({}, { now: () => new Date() }, { next: randomUUID }),
+  err(foundationFailure('INVALID_OPERATION_CONFIG')),
+);
+await assert.rejects(import('@udm/core/dist/operation-context.js'), {
+  code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+});
+await assert.rejects(import('@udm/contracts/dist/failure.js'), {
+  code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+});
+console.log('PASS: Node composition smoke and new deep imports rejected');

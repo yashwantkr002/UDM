@@ -1,0 +1,33 @@
+import { fileURLToPath } from 'node:url';
+import { defineConfig, mergeConfig } from 'vitest/config';
+import base from './vitest.config.mts';
+
+// Coverage observes TypeScript sources, while test:unit still exercises compiled exports.
+export default mergeConfig(
+  base,
+  defineConfig({
+    resolve: {
+      alias: [
+        {
+          find: /^@udm\/contracts$/,
+          replacement: fileURLToPath(new URL('./packages/contracts/src/index.ts', import.meta.url)),
+        },
+        {
+          find: /^@udm\/core$/,
+          replacement: fileURLToPath(new URL('./packages/core/src/index.ts', import.meta.url)),
+        },
+      ],
+    },
+    test: {
+      coverage: {
+        provider: 'v8',
+        include: ['packages/contracts/src/**/*.ts', 'packages/core/src/**/*.ts'],
+        exclude: ['**/*.d.ts'],
+        reporter: ['text', 'json-summary', 'html'],
+        reportsDirectory: './coverage/foundation',
+        clean: true,
+        reportOnFailure: true,
+      },
+    },
+  }),
+);
