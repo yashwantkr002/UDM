@@ -1,14 +1,14 @@
 # F02.01 — Routing and security design acceptance
 
-Status: PROPOSED, 2026-12-22 IST. Source: accepted F01 on protected main at `bcc595e0bd818ef22b263f4e09363b770c291cd0`, merged GitHub PR #1, [post-merge CI 51019056878](https://github.com/yashwantkr002/UDM/actions/runs/51019056878) passed both pinned runners. F02 work starts with design proposals ADR-006/007 only. No package/dependency/source implementation or test execution in F02 yet. CR-002/007 remain OPEN pending owner approval.
+Status: APPROVED / LOCKED, 2026-12-22 IST. F01 accepted on protected main at `bcc595e0bd818ef22b263f4e09363b770c291cd0`, merged PR #1; [post-merge CI 51019056878](https://github.com/yashwantkr002/UDM/actions/runs/51019056878) passed both pinned runners. Owner approved CR-002/007 and all F02-AD-001–012. F02.02 authorized; no F02 implementation evidence yet.
 
-## Proposed design review scope
+## Approved design scope
 
 - [ADR-006 CR-002](../adr/ADR-006-URL-AND-SCOPED-PORT-CONTRACTS.md): F02-AD-001–006.
 - [ADR-007 CR-007](../adr/ADR-007-NETWORK-DESTINATION-SECURITY.md): F02-AD-007–012.
 - Reviewed F02-applicable LLD-002/003/004/005 and LLD-013 rule groups against original wording, with future Browser Engine aspects intentionally phase-gated. Specific decisions below refer to existing rule IDs; this is proposed concrete fixture planning, not historical provenance and not a rule verification promotion.
 
-## Concrete acceptance scenarios (proposed, NOT RUN)
+## Concrete acceptance scenarios (planned, NOT RUN)
 
 These IDs are new planning identifiers for this proposal; before dependent implementation, adopt appropriate stable concrete catalog entries under ADR-003 with authoritative VER mappings, test source, evidence/status and verifier reviewed. No historical or original AR/VER IDs repurposed. "Unit" means deterministic controlled inputs/fakes, not a real network proof. For a rejected input/route assert no resolver/dialer/inspector call; for address denial assert no transport, and for peer mismatch assert no request bytes written. All failures sanitized/no raw URL or secrets.
 
@@ -18,7 +18,7 @@ These IDs are new planning identifiers for this proposal; before dependent imple
 | F2-URL-002 | AR-057/067/072/387 | Unit | Credentials/empty userinfo, literal whitespace/control/backslash, malformed escapes, invalid authority; reject/no sensitive echo. |
 | F2-URL-003 | AR-058/059/060/061/069 | Unit | Case/default port and host IDNA normalize; signed resource fixture with repeated query keys, encoded delimiters and empty query preserved byte-for-byte; no www rewrite or reorder. |
 | F2-URL-004 | AR-058/059/069 | Unit | Absolute ambiguous dot-segment or serializer-rewritten resource rejected; no silent canonical mutation. Fragment excluded from wire URL and grants; analyzed immutable primitives. |
-| F2-URL-005 | AR-055/059/067/384–387 | Unit | Non-default effective port, raw IP representations, terminal dot/single label and unapproved host denied; no DNS/send. |
+| F2-URL-005 | AR-055/059/067/384–387 | Unit | Non-default effective port, raw IP representations, terminal dot/single label rejected; analyzer performs no DNS/send. Unapproved otherwise syntactically valid host denial is a separate F2-NET-001/F2-ROUTE gate. |
 | F2-URL-006 | AR-063/064/065/071 | Unit | Authorized provider chain reaches permitted registered site, ≤5 redirects and one 10s deadline, repeated URL and sixth hop fail, relative Location resolved safely, malformed/missing Location, downgrade, cancellation fail; no unauthorized next fetch. |
 | F2-ROUTE-001 | AR-029/039–044/048/049 | Unit/contract | Exact hostname and deterministic path/priority registry; no cross-extractor or network work during matching; equal-priority ambiguity rejection. |
 | F2-ROUTE-002 | AR-003/045/046/053/066 | Unit/contract | Site-host unsupported path, disabled/maintenance, SDK incompatibility or extractor failure never calls direct inspector; health separate from enablement. |
@@ -43,12 +43,12 @@ These IDs are new planning identifiers for this proposal; before dependent imple
 
 Additional inputs, fixtures, exact source test names and mapping review required before each affected code batch. Include positive and negative tests; per-file coverage policy remains ADR-004; expand report roots/aliases and archive scope as packages admitted rather than hiding untested sources. Never promote AR-level status based solely on example scenarios. Actual transfer/media correctness and device local save remain F04 onward; real browser/site certification F05 onward.
 
-## Proposed incremental delivery
+## Approved incremental delivery
 
 | Work item | Deliverable | Gate |
 |---|---|---|
-| F02.01 | ADR-006/007 reviewed, approved or revised; fixture plan and package dependency admission plan | Both CR-002 and CR-007 design approvals; no source code yet |
-| F02.02 | Pure URL analyzer + typed immutable contract, cancellation/deadline handling at async boundaries; tested source | F2-URL-001–005; no network access, no Node import in portable core |
+| F02.01 | ADR-006/007 approved and locked; fixture and package admission plan | COMPLETE — owner approved both CRs and 12 decisions |
+| F02.02 | Pure URL analyzer + typed immutable contract, cancellation/deadline handling at async boundaries; tested source | F2-URL-001–005; no network access, no Node import in portable core; async cancellation/deadline deferred to actual async boundaries |
 | F02.03 | Network policy/ports, IP classification, DNS answer/attempt grants and resource policy | F2-NET-001–004; tests deny missing or ambiguous capability |
 | F02.04 | Safe HTTP transport behind ports; controlled actual-socket/TLS tests, manual redirects, cancellation and bounded body | F2-NET-005–011 and F2-URL-006; no claim of production egress until environment proven |
 | F02.05 | Extractor SDK contracts + compatibility, typed source output and restricted browser port, no raw infra | F2-SDK-001/F2-BR-001 port scope; later real browser implementation gated |
@@ -56,4 +56,6 @@ Additional inputs, fixtures, exact source test names and mapping review required
 | F02.07 | Explicit authorized direct routing + registered short-link orchestration | F2-ROUTE-003–005; no actual direct media transfer or arbitrary site extraction |
 | F02.08 | Integrate current scope, compile/architecture/security tests, traceability/coverage and protected merge readiness | Windows/Linux CI and actual scope evidence. Unqualified runtime and feature claims remain blocked. |
 
-The new PR is a draft branch from F01 main. Nothing is merged into protected main until review, approved design and applicable gates. Do not create all monorepo packages upfront. Staged versions/qualification remain ADR-002. API/public error schema and credentials remain CR-012/015/F03; browser egress architecture CR-019/F05. 
+The new PR is a draft branch from F01 main. Nothing is merged into protected main until review, approved design and applicable gates. Do not create all monorepo packages upfront. Staged versions/qualification remain ADR-002. API/public error schema and credentials remain CR-012/015/F03; browser egress architecture CR-019/F05.
+
+2026-12-22 (F02.01 owner approval): CR-002 and CR-007 explicitly approved and locked as ADR-006 and ADR-007; F02-AD-001–012 locked as additive decisions. F02.01 design gate is complete; F02.02 pure URL Analyzer implementation authorized. 5 of 28 CRs design-approved, 23 design-open (15 P0, 8 P1). The 286 original LLD decisions and all 530 AR/VER pairs remain unchanged and planned; design approval is not implementation or security verification. Dependent network, routing, browser and production isolation gates remain. PR #2 remains draft on `feat/f02-routing-foundation`.
