@@ -55,6 +55,7 @@ async function serve(
   reply: (data: string, socket: Socket, index: number) => void,
   run: (port: number, requests: string[], accepted: Socket[]) => Promise<void>,
   credentials?: ReturnType<typeof certificate>,
+  onAccept?: (socket: Socket) => void,
 ) {
   const requests: string[] = [];
   const accepted: Socket[] = [];
@@ -71,6 +72,7 @@ async function serve(
   const server = credentials ? createTlsServer(credentials, receive) : createServer(receive);
   server.on('connection', (socket: Socket) => {
     accepted.push(socket);
+    onAccept?.(socket);
     socket.on('error', () => socket.destroy());
   });
   server.listen(0, host);
@@ -387,7 +389,52 @@ test('UDM-R1-F02-HTTP-011 excessive and truncated body, unsupported encoding and
   }
 });
 
-test('UDM-R1-F02-HTTP-012 operation cancellation while waiting for headers or body closes the socket', async () => {
+test('UDM-R1-F02-HTTP-012 cancellation during connect, TLS, headers or body closes the socket', async () => {
+  await serve(
+    () => assert.fail('Unexpected request'),
+    async (port) => {
+      const { controller, send } = fixture(port);
+      const original = Socket.prototype.connect;
+      let pending: Socket | undefined;
+      Socket.prototype.connect = function (options, ...rest) {
+        const result = original.call(this, options, ...rest);
+        if (options?.port === port && this.connecting) {
+          pending = this;
+          controller.abort();
+        }
+        return result;
+      };
+      try {
+        failure(await send(request()), 'CANCELLED');
+        assert.ok(pending?.destroyed);
+        assert.equal(pending.bytesWritten, 0);
+      } finally {
+        Socket.prototype.connect = original;
+      }
+    },
+  );
+
+  // Cancel only after the server receives the TLS ClientHello.
+  const hello = Promise.withResolvers<void>();
+  const disconnected = Promise.withResolvers<void>();
+  await serve(
+    () => {},
+    async (port) => {
+      const target = request(url.replace('http:', 'https:'));
+      const { controller, send } = fixture(port, [target]);
+      const result = send(target);
+      await hello.promise;
+      controller.abort();
+      failure(await result, 'CANCELLED');
+      await disconnected.promise;
+    },
+    undefined,
+    (socket) => {
+      socket.once('data', () => hello.resolve());
+      socket.once('close', () => disconnected.resolve());
+    },
+  );
+
   for (const body of [false, true]) {
     const ready = Promise.withResolvers<void>();
     const closed = Promise.withResolvers<void>();
