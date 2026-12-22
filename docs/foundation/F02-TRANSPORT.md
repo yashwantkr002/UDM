@@ -28,6 +28,12 @@ The DNS tests operate a TCP fixture with crafted protocol replies and exercise r
 
 References: [RFC 1035](https://www.rfc-editor.org/rfc/rfc1035), [RFC 2308](https://www.rfc-editor.org/rfc/rfc2308), [Node net](https://nodejs.org/api/net.html), [Node TLS](https://nodejs.org/api/tls.html), [Node HTTP](https://nodejs.org/api/http.html).
 
+### Windows test setup
+
+From the repository root, run `npm run test:unit` and `npm run coverage:verify`. The TLS fixture asks `git.exe --exec-path` for the installed Git location and checks the bundled `bin/openssl.exe` under the Git runtime prefix and then the sibling `usr` directory. It uses that absolute path only for generating disposable test certificates. If neither exists, or on other operating systems, the fixture uses `openssl` on PATH. An interactive `openssl version` can still fail even when the Windows tests pass.
+
+If the fixture reports a missing executable, check that a full Git for Windows installation is on PATH or supply a standalone OpenSSL CLI with `req -addext` support. No system PATH change, TLS verification override, persistent certificate or new npm package is required when Git provides the executable.
+
 ## Pinned execution
 
 2026-12-22 (F02.04 controlled evidence). [Foundation CI 51079757339](https://github.com/yashwantkr002/UDM/actions/runs/51079757339) for PR head `aecfb31585836933ecc81b263862fd38cf0188dd` passed Ubuntu 24.04 x64 job 157721551094 and Windows 2025 x64 job 157721552011. Each runner passed 143/143 tests in 12 files against compiled modules and repeated them for source coverage. All per-file floors passed. Promoted only UDM-R1-F02-WIRE-001–010 and UDM-R1-F02-HTTP-001–018. The catalog now holds 691 cases, 151 passed-scoped and 540 planned. All 286 baseline decisions and 530 planned AR/VER records are unchanged. The tests cover controlled DNS, numeric TCP and TLS, bounded HTTP inspections, redirects and cancellation. Registry-dependent short-link handoff, production DNS trust and independent egress isolation remain open. F02.05 Extractor SDK is next. PR #2 stays draft.

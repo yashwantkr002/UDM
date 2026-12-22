@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, Socket } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import {
   createServer as createTlsServer,
   getCACertificates,
@@ -23,6 +23,32 @@ const valid =
   'HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nSet-Cookie: a=b\r\n\r\nok';
 const redirect = (location: string) => `HTTP/1.1 302 Found\r\nLocation: ${location}\r\n\r\n`;
 const request = (requestUrl = url, method = 'GET') => ({ method, requestUrl });
+
+// Git for Windows usually exposes git.exe but keeps its other tools off PATH.
+// Resolve only inside this test fixture. Never add Git's bin directories to PATH.
+function opensslCommand(cwd: string): string {
+  if (process.platform !== 'win32') return 'openssl';
+  try {
+    const gitCore = execFileSync('git.exe', ['--exec-path'], {
+      cwd,
+      encoding: 'utf8',
+      windowsHide: true,
+    }).trim();
+    if (isAbsolute(gitCore)) {
+      const prefix = join(gitCore, '..', '..');
+      for (const dir of [prefix, join(prefix, '..', 'usr')]) {
+        const executable = join(dir, 'bin', 'openssl.exe');
+        if (existsSync(executable)) {
+          console.info('TLS fixture using OpenSSL bundled with Git for Windows');
+          return executable;
+        }
+      }
+    }
+  } catch {
+    // A standalone OpenSSL installation can also run these tests without Git.
+  }
+  return 'openssl';
+}
 
 function certificate() {
   const cwd = mkdtempSync(join(tmpdir(), 'udm-tls-'));
@@ -44,7 +70,16 @@ function certificate() {
       '-out',
       'cert.pem',
     ];
-    execFileSync('openssl', args, { cwd, stdio: 'ignore' });
+    const command = opensslCommand(cwd);
+    try {
+      execFileSync(command, args, { cwd, stdio: 'ignore', windowsHide: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      throw new Error(
+        'TLS tests require OpenSSL. Use Git for Windows with bundled OpenSSL or put openssl on PATH.',
+        { cause: error },
+      );
+    }
     return { key: readFileSync(join(cwd, 'key.pem')), cert: readFileSync(join(cwd, 'cert.pem')) };
   } finally {
     rmSync(cwd, { recursive: true, force: true });
