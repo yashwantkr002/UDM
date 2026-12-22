@@ -132,6 +132,10 @@ Windows evidence after F01.08: user supplied actual npm install (91 packages aud
 
 F01.09 introduces Foundation CI on pull requests targeting main and pushes to main: Ubuntu 24.04 x64 and Windows 2025 x64, exact candidate Node 26.15.0/npm 12.2.0, committed npm lock, no shared package-manager cache, local-only Turbo cache, full-SHA-pinned checkout/setup-node actions, read-only contents permission and no checkout credential persistence. Gates: clean installation, tool versions, workspace links, lint/format, graph preview and two executions, build, strict typecheck, public contracts, positive/negative dependency boundaries, unit tests, high-or-critical npm audit threshold, clean working tree. YAML parsed, all invoked npm scripts exist and embedded shell syntax checked before commit. Hosted results pending; repeated graph logs require review for replay evidence. No branch protection, deployment, macOS or mobile validation claimed. CR-018/023 remain open, no AR/VER status promoted.
 
+### F01.09 — actual CI evidence
+
+2026-12-22 (F01.09 verified): GitHub [Foundation CI run 50998467352](https://github.com/yashwantkr002/UDM/actions/runs/50998467352) attempt 1 succeeded on PR #1 at `9ac6db5b91b38f71076c51f423a9af291b4cfe55`, completed 07:17:38 UTC (12:47:38 IST). Both job summaries and logs inspected: Windows 2025 x64 job 157445555088; Ubuntu 24.04 x64 job 157445555317. Each ran exact Node 26.15.0/npm 12.2.0 and the seven pinned development packages; clean npm ci, workspace checks, lint/format, graph preview, 2/2 cold workspace tasks (0 cached), 2/2 repeat hits, build, typecheck, compiled public contracts (both deep imports rejected), real source graph with zero violations and all seven negative boundary checks (including type-only reverse and physical dist bypass), two Vitest suites (9 Result + 7 Clock tests, 16/16 per runner), npm audit (0 vulnerabilities reported) and clean working tree all passed. This proves the current foundation scope, not all future packages or platform/production/security behavior. User supplied a clean, fast-forward synchronized local status at the tested head.
+
 ### CR-023 — traceability preflight
 - Baseline 286 decision IDs and 530 continuous unique AR IDs; 530 planned verification rows.
 - Arithmetic correction: eight API scenario groups total 75, not 76 (8+10+12+5+8+12+10+10).
@@ -139,10 +143,17 @@ F01.09 introduces Foundation CI on pull requests targeting main and pushes to ma
 - Add concrete test case IDs, decision-to-rule-to-test links and acceptance evidence as implemented. Verify stable identifiers and no duplicates. Original AR IDs remain intact.
 CR-023 remains open until the catalog approach is approved and validated. No application test evidence exists.
 
-## Planned first implementation PR (PR-002 / F01, F01.01 verified; F01.02 baseline evidence recorded; F01.03 accepted; F01.04/F01.05 user-reported pass; F01.06 user-reported done; F01.07 user-reported pass; F01.08 quality/lock verified; F01.09 CI introduced, runs pending)
+## Planned first implementation PR (PR-002 / F01, F01.01 verified; F01.02 baseline evidence recorded; F01.03 accepted; F01.04–F01.09 verified on Windows/Linux CI; CR-018/023 open)
 1. Confirm toolchain candidate matrix and repo target; pin verified project versions.
 2. Root package.json with private workspaces; npm lockfile and Turbo task graph.
 3. Shared strict TypeScript configuration, minimal application/package boundaries; avoid creating unused feature skeletons merely to appear complete.
 4. Lint, formatting, boundary enforcement and test runner (with actual scripts).
 5. CI: clean install, typecheck, lint, build, unit and architecture tests; fail closed on violations. No secrets in committed files.
 6. Record commands, actual test outputs and commit; do not start F02 until prerequisite ADRs and test gates are met.
+
+
+### CR-018 / CR-023 decision proposals (not approved)
+
+- **CR-018:** approve the exact foundation-only toolchain proven by CI: Node 26.15.0, npm 12.2.0, TS 7.1.2, Turbo 2.11.17, Vitest 5.1.2, Vite 8.4.5, dependency-cruiser 18.9.1, @types/node 26.6.12, Biome 2.6.11. Supported evidence scope Windows/Linux x64. Retain exact manifest and lockfile, clean CI and reviewed dependency changes. Qualify DB/Prisma/Redis/queue at F03; browser and media tooling before their first dependent feature (F04/F05); client tools and actual platforms before F06–F10. No production deployment or cross-platform guarantee. The broader CR-018 scope needs explicit agreement to this staged qualification approach; no silent closure.
+- **CR-023:** baseline audit of the master tracker and CSV found 286 unique continuous decision IDs within 15 groups, 530 unique continuous AR IDs, 530 unique matching VER-AR IDs, exact rule wording, valid row widths, zero ID/wording mismatches. All 530 rows remain planned and all 530 have group-only decision links awaiting exact mapping. The eight API scenario groups total 75, not 76. Original REG identifiers and exact case mapping are not proven in the reconstructed sources. Recommend explicitly approving a separate versioned replacement catalog with new non-colliding identifiers, preserving historic labels when recoverable, all original AR/VER IDs, and foundation case IDs. Add exact decision-to-AR-to-case links, check IDs and referential integrity, and record scoped execution evidence; never equate a proposed case with a passing test. CR-023 cannot close merely on accepting the naming approach: implement and validate the catalog and mapping before F01 acceptance.
+- **Remaining F01:** review required shared errors/config/composition root scope, coverage policy and test evidence/traceability gate against locked LLD; no empty feature skeletons or new libraries without demonstrated need. Do not merge PR #1 or start F02 until acceptance gates and blocker decisions are resolved.

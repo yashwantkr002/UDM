@@ -24,11 +24,11 @@ Package-owned suites are run by root `npm test` (alias of `npm run test:unit`); 
 
 | Foundation case IDs | Suite | Behavior | State |
 |---|---|---|---|
-| FND-UNIT-001–002 | packages/contracts/test/result.test.mts | Discriminated success/failure shapes | Implemented; Vitest run pending |
-| FND-UNIT-003–007 | same | Preserve zero, false, empty string, null, undefined | Implemented; Vitest run pending |
-| FND-UNIT-008–009 | same | Preserve payload and error identity | Implemented; Vitest run pending |
-| FND-UNIT-010–013 | packages/core/test/clock.test.mts | Fixed UTC, offset, epoch and invalid reading | Implemented; Vitest run pending |
-| FND-UNIT-014–016 | same | One read, fresh successive readings, input immutability | Implemented; Vitest run pending |
+| FND-UNIT-001–002 | packages/contracts/test/result.test.mts | Discriminated success/failure shapes | Verified in CI run 50998467352 |
+| FND-UNIT-003–007 | same | Preserve zero, false, empty string, null, undefined | Verified in CI run 50998467352 |
+| FND-UNIT-008–009 | same | Preserve payload and error identity | Verified in CI run 50998467352 |
+| FND-UNIT-010–013 | packages/core/test/clock.test.mts | Fixed UTC, offset, epoch and invalid reading | Verified in CI run 50998467352 |
+| FND-UNIT-014–016 | same | One read, fresh successive readings, input immutability | Verified in CI run 50998467352 |
 
 These new local identifiers are not the original regression case identifiers and do not resolve CR-023. Equivalent scratch behavior assertions passed under Node native type stripping, not actual Vitest execution. Record actual test counts, environment, commit and output, and review traceability before promoting any AR verification state. Coverage instrumentation and thresholds remain open.
 
@@ -40,3 +40,10 @@ F01.07 follow-up: user reported npm test pass at `b962b91f5b13cbfa9be89b48b1c887
 Windows evidence after F01.08: user supplied actual npm install (91 packages audited, zero reported vulnerabilities), formatter (24 files, 16 fixed), lint (23 files, no warnings/errors), and format check (24 files, no changes). Remote lock and formatting reviewed at `7812c3df7172b6bfb5d811f2375edc06ae8026ce`: Biome 2.6.11 and its ten platform CLI packages added, existing dependency entries unchanged, registry integrity fields and both workspace links retained. Subsequent push reported by user; detailed post-format regression command logs not supplied.
 
 F01.09 introduces Foundation CI on pull requests targeting main and pushes to main: Ubuntu 24.04 x64 and Windows 2025 x64, exact candidate Node 26.15.0/npm 12.2.0, committed npm lock, no shared package-manager cache, local-only Turbo cache, full-SHA-pinned checkout/setup-node actions, read-only contents permission and no checkout credential persistence. Gates: clean installation, tool versions, workspace links, lint/format, graph preview and two executions, build, strict typecheck, public contracts, positive/negative dependency boundaries, unit tests, high-or-critical npm audit threshold, clean working tree. YAML parsed, all invoked npm scripts exist and embedded shell syntax checked before commit. Hosted results pending; repeated graph logs require review for replay evidence. No branch protection, deployment, macOS or mobile validation claimed. CR-018/023 remain open, no AR/VER status promoted.
+
+
+### F01.09 actual hosted execution
+
+2026-12-22 (F01.09 verified): GitHub [Foundation CI run 50998467352](https://github.com/yashwantkr002/UDM/actions/runs/50998467352) attempt 1 succeeded on PR #1 at `9ac6db5b91b38f71076c51f423a9af291b4cfe55`, completed 07:17:38 UTC (12:47:38 IST). Both job summaries and logs inspected: Windows 2025 x64 job 157445555088; Ubuntu 24.04 x64 job 157445555317. Each ran exact Node 26.15.0/npm 12.2.0 and the seven pinned development packages; clean npm ci, workspace checks, lint/format, graph preview, 2/2 cold workspace tasks (0 cached), 2/2 repeat hits, build, typecheck, compiled public contracts (both deep imports rejected), real source graph with zero violations and all seven negative boundary checks (including type-only reverse and physical dist bypass), two Vitest suites (9 Result + 7 Clock tests, 16/16 per runner), npm audit (0 vulnerabilities reported) and clean working tree all passed. This proves the current foundation scope, not all future packages or platform/production/security behavior. User supplied a clean, fast-forward synchronized local status at the tested head.
+
+Both suites passed in the pinned Vitest runner (not 32 unique cases: 16 unique cases executed on each OS). No coverage report, separate test-source compiler gate, integration/device or production release qualification claimed. All 530 baseline AR verification entries remain planned; exact decision/AR/case traceability and coverage policy still require review. Detailed former local user-only reports are historical; the hosted gates are independently verified.
