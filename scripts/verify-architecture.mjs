@@ -130,18 +130,48 @@ expectEdge(
   './clock.js',
   'packages/core/src/clock.ts',
 );
-const clock = positive.report.modules.find(
-  (entry) => graphPath(root, entry.source) === 'packages/core/src/clock.ts',
+expectEdge(
+  root,
+  positive.report,
+  'packages/contracts/src/index.ts',
+  './failure.js',
+  'packages/contracts/src/failure.ts',
 );
-assert.ok(
-  clock?.dependencies.some(
-    (item) =>
-      item.module === '@udm/contracts' &&
-      !item.couldNotResolve &&
-      /^packages\/contracts\/dist\/index\.(?:js|d\.ts)$/.test(resolvedPath(root, item.resolved)),
-  ),
-  'Analyzer failed to resolve actual core -> contracts public entrypoint',
+expectEdge(
+  root,
+  positive.report,
+  'packages/core/src/index.ts',
+  './operation-config.js',
+  'packages/core/src/operation-config.ts',
 );
+expectEdge(
+  root,
+  positive.report,
+  'packages/core/src/index.ts',
+  './operation-context.js',
+  'packages/core/src/operation-context.ts',
+);
+expectEdge(
+  root,
+  positive.report,
+  'packages/core/src/operation-context.ts',
+  './operation-config.js',
+  'packages/core/src/operation-config.ts',
+);
+for (const filename of ['clock.ts', 'operation-config.ts', 'operation-context.ts']) {
+  const module = positive.report.modules.find(
+    (entry) => graphPath(root, entry.source) === `packages/core/src/${filename}`,
+  );
+  assert.ok(
+    module?.dependencies.some(
+      (item) =>
+        item.module === '@udm/contracts' &&
+        !item.couldNotResolve &&
+        /^packages\/contracts\/dist\/index\.(?:js|d\.ts)$/.test(resolvedPath(root, item.resolved)),
+    ),
+    `Analyzer failed to resolve actual ${filename} -> contracts public entrypoint`,
+  );
+}
 console.log('PASS: real production source graph, public imports and zero violations');
 
 const tempParent = join(root, 'tmp');

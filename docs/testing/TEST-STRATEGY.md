@@ -55,3 +55,16 @@ User approved new versioned catalog approach; historical register remains. 564 c
 
 
 2026-12-22 (F01.10 hosted evidence): [Foundation CI run 51001221962](https://github.com/yashwantkr002/UDM/actions/runs/51001221962) on `e6934a07ce1a6c49b3ea4f90feed74089e7bac3b` completed successfully at 07:34:18 UTC. Both Ubuntu 24.04 x64 job 157454549768 and Windows 2025 x64 job 157454550425: all steps succeeded, including quality and `npm run traceability:verify`. Actual logs confirm 286 decisions, 530 AR/VER pairs, 564 entries, 540 planned, 24 historical scoped passes; rejection of all 13 negative mutations, and malformed CSV rejection by assertion. Both runners also passed 16/16 unit tests and current foundation gates, zero npm vulnerabilities reported. Structural validation verified; semantic mapping is authored against the reconstructed text and still subject to review; do not claim historical equivalence or full AR execution. All 530 AR statuses planned. No F01 acceptance or merge yet; shared foundation scope and coverage/release gates remain.
+
+
+### F01.11 — foundation error, config and context cases
+
+F01.11 introduces foundation-safe fixed-code/message/non-retryable failure descriptors (no arbitrary cause or data), strict explicit positive-safe-integer operation timeout validation, injected Clock and UUIDv4 IdGenerator ports, and immutable internal operation context with start/deadline UTC values. Configuration is snapshotted; unknown fields/accessors/inherited fields/invalid budgets fail closed. Adapter exceptions are converted to fixed diagnostics; deadline overflow and malformed IDs rejected. Node composition smoke outside shared packages wires new Date and randomUUID; actual API/worker composition roots, environment loading, timer/AbortSignal enforcement and public error/HTTP schemas remain gated. Existing Result/Clock contracts unchanged, no new dependencies or lock changes. Added 22 unit cases FND-UNIT-017–038 (38 total, planned until pinned run), compile contract and real source graph assertions. Local scratch Node 24 type-stripped equivalent runtime and composition assertions passed (not pinned tsc/Vitest). No AR-level promotion; semantic traceability and coverage policy review still pending.
+
+| Case IDs | Source | Scope |
+|---|---|---|
+| FND-UNIT-017–019 | packages/contracts/test/failure.test.mts | Fixed typed failures, immutability, unknown runtime code |
+| FND-UNIT-020–024 | packages/core/test/operation-config.test.mts | Strict validation, snapshot, accessors, proxy/redaction |
+| FND-UNIT-025–038 | packages/core/test/operation-context.test.mts | Deterministic operation context, invalid dependencies, overflow, guarded runtime creation |
+
+Catalog planned entries added without source/evidence fields until actual pinned execution. All prior scoped pass records retained. Coverage thresholds and instrumentation remain separately reviewed and not measured.
