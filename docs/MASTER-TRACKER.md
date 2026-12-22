@@ -4,7 +4,7 @@ Snapshot: 2026-12-22 (IST). Source: explicit approvals in the UDM design convers
 
 ## Status
 
-15/15 LLDs approved; 286 decisions; 530 architecture rules; 32 logical tables (25 + 7 authentication); 53 endpoints (40 + 13 authentication). No implementation or tests executed in this rebuild. No changes to locked rules without a reviewed ADR. Consolidation: ADR-001 / CR-001 approved and locked; 27 open (19 P0, 8 P1). Design resolution is not implementation verification. Repository destination approved: local Git at `D:\Projects\UDM`, initial branch `main`. F00 planning complete; initial import/commit on Windows and evidence pending. F01.01 started (bootstrap prepared), not verified.
+15/15 LLDs approved; 286 decisions; 530 architecture rules; 32 logical tables (25 + 7 authentication); 53 endpoints (40 + 13 authentication). No implementation or tests executed in this rebuild. No changes to locked rules without a reviewed ADR. Consolidation: ADR-001 / CR-001 approved and locked; 27 open (19 P0, 8 P1). Design resolution is not implementation verification. Repository destination approved: local Git at `D:\Projects\UDM`, initial branch `main`. F00 repository baseline and F01.01 verified by GitHub main commit `b00cdfed` (20 committed baseline file paths). F01.02 compatibility spike started on `chore/f01-foundation`; no package pins or verification claims. CR-018/023 open; local Windows working-tree state was not independently inspected.
 
 | Component | Decision count | Rule range | Design | Implementation |
 |---|---:|---|---|---|
@@ -31,6 +31,8 @@ Snapshot: 2026-12-22 (IST). Source: explicit approvals in the UDM design convers
 2026-12-22 (consolidation revision 1): CR-001 approved by user; ADR-001 establishes an explicit, policy-validated direct-media route independent of site extractors, with no generic fallback and no disabled-extractor bypass. AR-066 scope clarified in ADR, original IDs/wording retained. All 530 verification entries remain planned. F00 repo-ready worktree prepared; permanent repository destination and commit pending. Remaining 27 CRs reviewed by earliest dependency gate; none implicitly approved.
 
 2026-12-22 (consolidation revision 2): User approved permanent repository destination local Windows `D:\Projects\UDM` and requested F00 completion / F01.01 start. Repo-ready baseline and Windows initializer prepared. F00 planning complete; execution gate awaits actual first commit and status from Windows. F01.01 bootstrap in progress; no application code/dependencies or new ADR approvals. CR-018/023 remain open.
+
+2026-12-22 (repository foundation evidence): verified [initial GitHub commit b00cdfed](https://github.com/yashwantkr002/UDM/commit/b00cdfed655b40adb573441ee8f8f060f3212ecc) and all 20 committed baseline file paths on `main`. F00 repository baseline / F01.01 verified. F01.02 CR-018 preflight started; Windows runtime/registry metadata and compatibility tests remain pending. CR-023 remains open; no original decisions/rules changed, no application tests run.
 
 ## Approved consolidation ADRs
 
