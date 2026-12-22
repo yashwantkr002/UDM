@@ -71,7 +71,12 @@ assert.deepEqual(network.dependencies, {
 });
 assert.deepEqual(lock.packages['packages/network-engine']?.dependencies, network.dependencies);
 for (const manifest of [contracts, core]) {
-  for (const group of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+  for (const group of [
+    'dependencies',
+    'devDependencies',
+    'optionalDependencies',
+    'peerDependencies',
+  ]) {
     assert.equal(manifest[group]?.[network.name], undefined, 'Reverse network dependency');
   }
 }

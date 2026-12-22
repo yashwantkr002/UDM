@@ -112,12 +112,12 @@ function expectEdge(cwd, report, from, specifier, target) {
   assert.ok(found, `Missing resolved edge: ${from} -> ${specifier} -> ${target}`);
 }
 
-const addressSource = readFileSync(
-  join(root, 'packages/network-engine/src/ip-address.ts'),
-  'utf8',
-);
+const addressSource = readFileSync(join(root, 'packages/network-engine/src/ip-address.ts'), 'utf8');
 assert.equal(
-  addressSource.split('\n').filter((line) => line.includes('node:net')).join('\n'),
+  addressSource
+    .split('\n')
+    .filter((line) => line.includes('node:net'))
+    .join('\n'),
   "import { isIP } from 'node:net';",
   'IP parser may import only the Node syntax classifier',
 );

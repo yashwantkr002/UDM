@@ -18,7 +18,9 @@ export default mergeConfig(
         },
         {
           find: /^@udm\/network-engine$/,
-          replacement: fileURLToPath(new URL('./packages/network-engine/src/index.ts', import.meta.url)),
+          replacement: fileURLToPath(
+            new URL('./packages/network-engine/src/index.ts', import.meta.url),
+          ),
         },
       ],
     },
