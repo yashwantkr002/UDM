@@ -68,11 +68,7 @@ export class OperationContextFactory {
     } catch {
       return err(foundationFailure('ID_DEPENDENCY_FAILED'));
     }
-    if (
-      typeof operationId !== 'string' ||
-      operationId.length !== 36 ||
-      !uuidV4.test(operationId)
-    ) {
+    if (typeof operationId !== 'string' || operationId.length !== 36 || !uuidV4.test(operationId)) {
       return err(foundationFailure('INVALID_OPERATION_ID'));
     }
 

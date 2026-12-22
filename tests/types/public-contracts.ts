@@ -1,10 +1,4 @@
-import {
-  err,
-  foundationFailure,
-  ok,
-  type FoundationFailure,
-  type Result,
-} from '@udm/contracts';
+import { err, foundationFailure, ok, type FoundationFailure, type Result } from '@udm/contracts';
 import {
   OperationContextFactory,
   parseOperationConfig,
@@ -51,13 +45,18 @@ export type ForbiddenContractImport = HiddenResult;
 import type { Clock as HiddenClock } from '@udm/core/dist/clock.js';
 export type ForbiddenCoreImport = HiddenClock;
 
-export const config: Result<OperationConfig, FoundationFailure<'INVALID_OPERATION_CONFIG'>> =
-  parseOperationConfig({ timeoutMs: 100 });
+export const config: Result<
+  OperationConfig,
+  FoundationFailure<'INVALID_OPERATION_CONFIG'>
+> = parseOperationConfig({ timeoutMs: 100 });
 export const ids: IdGenerator = { next: () => '12345678-1234-4abc-8abc-123456789abc' };
-export const factory: Result<OperationContextFactory, FoundationFailure<'INVALID_OPERATION_CONFIG'>> =
-  OperationContextFactory.create({ timeoutMs: 100 }, clock, ids);
-export const failure: FoundationFailure<'INVALID_OPERATION_CONFIG'> =
-  foundationFailure('INVALID_OPERATION_CONFIG');
+export const factory: Result<
+  OperationContextFactory,
+  FoundationFailure<'INVALID_OPERATION_CONFIG'>
+> = OperationContextFactory.create({ timeoutMs: 100 }, clock, ids);
+export const failure: FoundationFailure<'INVALID_OPERATION_CONFIG'> = foundationFailure(
+  'INVALID_OPERATION_CONFIG',
+);
 
 // @ts-expect-error Arbitrary error codes are not foundation error codes.
 export const badFailure = foundationFailure('RAW_UPSTREAM_ERROR');

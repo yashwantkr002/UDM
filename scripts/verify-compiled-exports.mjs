@@ -31,10 +31,7 @@ const composed = OperationContextFactory.create(
 assert.ok(composed.ok);
 const context = composed.value.createContext();
 assert.ok(context.ok);
-assert.equal(
-  Date.parse(context.value.deadlineAt) - Date.parse(context.value.startedAt),
-  1000,
-);
+assert.equal(Date.parse(context.value.deadlineAt) - Date.parse(context.value.startedAt), 1000);
 assert.equal(context.value.operationId.length, 36);
 assert.ok(Object.isFrozen(context.value));
 assert.deepEqual(

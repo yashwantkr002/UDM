@@ -100,7 +100,7 @@ test('FND-UNIT-032 rejects invalid generated UUIDs including wrong version and v
   for (const value of [
     '',
     'fixture-secret',
-    first + '\n',
+    `${first}\n`,
     '00000000-0000-0000-0000-000000000000',
     '12345678-1234-1abc-8abc-123456789abc',
     '12345678-1234-4abc-7abc-123456789abc',
