@@ -35,25 +35,45 @@ function fixture(input: unknown = configuration()) {
   return {
     scope: result.value,
     controller,
-    setNow: (value: number) => { now = value; },
-    breakClock: () => { brokenClock = true; },
+    setNow: (value: number) => {
+      now = value;
+    },
+    breakClock: () => {
+      brokenClock = true;
+    },
   };
 }
 
-function denied(result: ReturnType<typeof createOperationScope> | ReturnType<ReturnType<typeof fixture>['scope']['authorize']> | ReturnType<ReturnType<typeof fixture>['scope']['remainingMs']>, code: NetworkPolicyErrorCode) {
+function denied(
+  result:
+    | ReturnType<typeof createOperationScope>
+    | ReturnType<ReturnType<typeof fixture>['scope']['authorize']>
+    | ReturnType<ReturnType<typeof fixture>['scope']['remainingMs']>,
+  code: NetworkPolicyErrorCode,
+) {
   if (result.ok) throw new Error('Expected fixture denial');
   expect(result.error.code).toBe(code);
   expect(result.error.retryable).toBe(false);
   expect(Object.isFrozen(result.error)).toBe(true);
 }
 
-function issue(input: unknown, operation: unknown = context, cancellation = new AbortController().signal, now = startMs) {
+function issue(
+  input: unknown,
+  operation: unknown = context,
+  cancellation = new AbortController().signal,
+  now = startMs,
+) {
   return createOperationScope(input, operation, cancellation, { now: () => new Date(now) });
 }
 
 test('UDM-R1-F02-SCOPE-001 validates normalized exact resource and binds trusted metadata', () => {
   const { scope } = fixture();
-  const result = scope.authorize(scope.handle, 'site-page', 'GET', 'HTTPS://MEDIA.EXAMPLE:443/file%2Fpart?k=1&k=2');
+  const result = scope.authorize(
+    scope.handle,
+    'site-page',
+    'GET',
+    'HTTPS://MEDIA.EXAMPLE:443/file%2Fpart?k=1&k=2',
+  );
   if (!result.ok) throw new Error('Expected scoped candidate');
   expect(result.value).toMatchObject({
     operationId: context.operationId,
@@ -81,8 +101,8 @@ test('UDM-R1-F02-SCOPE-002 denies unapproved host aliases, scheme, port and reso
     url.replace('file%2Fpart', 'file/part'),
     url.replace('%2F', '%2f'),
     url.replace('k=1&k=2', 'k=2&k=1'),
-    url + '&k=3',
-    url + '#fragment',
+    `${url}&k=3`,
+    `${url}#fragment`,
     'https://media.example/',
     'https://media.example/file%2Fpart',
   ]) {
@@ -98,7 +118,10 @@ test('UDM-R1-F02-SCOPE-003 defaults to deny across method and purpose boundaries
   for (const purpose of ['manifest', 'direct-inspection', 'unknown', null]) {
     denied(scope.authorize(scope.handle, purpose, 'GET', url), 'POLICY_DENIED');
   }
-  const head = fixture({ ...configuration(), resources: [{ method: 'HEAD', requestUrl: url }] }).scope;
+  const head = fixture({
+    ...configuration(),
+    resources: [{ method: 'HEAD', requestUrl: url }],
+  }).scope;
   expect(head.authorize(head.handle, 'site-page', 'HEAD', url).ok).toBe(true);
   denied(head.authorize(head.handle, 'site-page', 'GET', url), 'POLICY_DENIED');
 });
@@ -111,7 +134,7 @@ test('UDM-R1-F02-SCOPE-004 reparses raw input, never trusts a structural analyze
     'https://127.0.0.1/file',
     'file:///secret',
     'https://media.example/../file',
-    url + '%zz',
+    `${url}%zz`,
     null,
   ]) {
     const result = scope.authorize(scope.handle, 'site-page', 'GET', candidate);
@@ -151,7 +174,12 @@ test('UDM-R1-F02-SCOPE-006 snapshots rules and operation identity instead of ret
 test('UDM-R1-F02-SCOPE-007 rejects missing, invalid and accessor-backed policy fields', () => {
   const valid = configuration();
   const getter = vi.fn(() => valid.resources);
-  const accessor = { ...valid, get resources() { return getter(); } };
+  const accessor = {
+    ...valid,
+    get resources() {
+      return getter();
+    },
+  };
   for (const config of [
     null,
     {},
@@ -164,7 +192,11 @@ test('UDM-R1-F02-SCOPE-007 rejects missing, invalid and accessor-backed policy f
     { ...valid, maxAttempts: 0 },
     { ...valid, maxAttempts: 1.5 },
     accessor,
-    new Proxy(valid, { ownKeys() { throw new Error('sensitive-proxy-error'); } }),
+    new Proxy(valid, {
+      ownKeys() {
+        throw new Error('sensitive-proxy-error');
+      },
+    }),
   ]) {
     denied(issue(config), 'INVALID_SCOPE');
   }
@@ -180,21 +212,40 @@ test('UDM-R1-F02-SCOPE-008 rejects invalid, empty, excessive, sparse or duplicat
     [null],
     [{ method: 'POST', requestUrl: url }],
     [{ method: 'GET', requestUrl: 'not-a-url' }],
-    [{ method: 'GET', requestUrl: url + '#nav' }],
+    [{ method: 'GET', requestUrl: `${url}#nav` }],
     [{ method: 'GET', requestUrl: url.replace('https', 'HTTPS') }],
     [{ method: 'GET', requestUrl: url, extra: true }],
-    [{ method: 'GET', requestUrl: url }, { method: 'GET', requestUrl: url }],
+    [
+      { method: 'GET', requestUrl: url },
+      { method: 'GET', requestUrl: url },
+    ],
   ]) {
     denied(issue({ ...configuration(), resources }), 'INVALID_SCOPE');
   }
 });
 
 test('UDM-R1-F02-SCOPE-009 rejects special local-use namespaces in trusted resource rules', () => {
-  for (const hostname of ['localhost.local', 'server.localhost', 'service.internal', 'home.arpa', 'node.home.arpa', 'service.onion']) {
-    denied(issue({ ...configuration(), resources: [{ method: 'GET', requestUrl: 'https://' + hostname + '/file' }] }), 'INVALID_SCOPE');
+  for (const hostname of [
+    'localhost.local',
+    'server.localhost',
+    'service.internal',
+    'home.arpa',
+    'node.home.arpa',
+    'service.onion',
+  ]) {
+    denied(
+      issue({
+        ...configuration(),
+        resources: [{ method: 'GET', requestUrl: `https://${hostname}/file` }],
+      }),
+      'INVALID_SCOPE',
+    );
   }
   const allowed = 'https://localhost.example/file';
-  const { scope } = fixture({ ...configuration(), resources: [{ method: 'GET', requestUrl: allowed }] });
+  const { scope } = fixture({
+    ...configuration(),
+    resources: [{ method: 'GET', requestUrl: allowed }],
+  });
   expect(scope.authorize(scope.handle, 'site-page', 'GET', allowed).ok).toBe(true);
 });
 
@@ -213,13 +264,22 @@ test('UDM-R1-F02-SCOPE-010 rejects malformed operation context and impossible de
   ]) {
     denied(issue(configuration(), operation), 'INVALID_SCOPE');
   }
-  denied(issue(configuration(), context, new AbortController().signal, startMs - 1), 'INVALID_SCOPE');
-  denied(issue(configuration(), context, new AbortController().signal, Number.NaN), 'INVALID_SCOPE');
+  denied(
+    issue(configuration(), context, new AbortController().signal, startMs - 1),
+    'INVALID_SCOPE',
+  );
+  denied(
+    issue(configuration(), context, new AbortController().signal, Number.NaN),
+    'INVALID_SCOPE',
+  );
   denied(issue(configuration(), context, {} as AbortSignal), 'INVALID_SCOPE');
 });
 
 test('UDM-R1-F02-SCOPE-011 refuses expired and already cancelled operation creation', () => {
-  denied(issue(configuration(), context, new AbortController().signal, startMs + 10_000), 'DEADLINE_EXCEEDED');
+  denied(
+    issue(configuration(), context, new AbortController().signal, startMs + 10_000),
+    'DEADLINE_EXCEEDED',
+  );
   denied(issue(configuration(), context, AbortSignal.abort('sensitive-reason')), 'CANCELLED');
 });
 

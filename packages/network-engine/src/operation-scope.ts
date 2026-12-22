@@ -39,8 +39,18 @@ export interface OperationScope {
   readonly handle: object;
   readonly signal: AbortSignal;
   remainingMs(): ScopeResult<number>;
-  authorize(handle: unknown, purpose: unknown, method: unknown, requestUrl: unknown): ScopeResult<ScopedRequest>;
-  reserveAttempt(handle: unknown, purpose: unknown, method: unknown, requestUrl: unknown): ScopeResult<ScopedRequest>;
+  authorize(
+    handle: unknown,
+    purpose: unknown,
+    method: unknown,
+    requestUrl: unknown,
+  ): ScopeResult<ScopedRequest>;
+  reserveAttempt(
+    handle: unknown,
+    purpose: unknown,
+    method: unknown,
+    requestUrl: unknown,
+  ): ScopeResult<ScopedRequest>;
   revoke(): void;
 }
 
@@ -73,11 +83,11 @@ function parseInstant(value: unknown): number {
 const localNames = ['localhost', 'local', 'internal', 'home.arpa', 'onion'];
 
 function isLocalName(hostname: string): boolean {
-  return localNames.some((name) => hostname === name || hostname.endsWith('.' + name));
+  return localNames.some((name) => hostname === name || hostname.endsWith(`.${name}`));
 }
 
 function resourceKey(method: RequestMethod, requestUrl: string): string {
-  return method + ' ' + requestUrl;
+  return `${method} ${requestUrl}`;
 }
 
 function readClock(clock: Clock): number {
@@ -96,7 +106,13 @@ export function createOperationScope(
   clock: Clock,
 ): ScopeResult<OperationScope> {
   try {
-    const config = exactRecord(configuration, ['routeId', 'revision', 'purpose', 'resources', 'maxAttempts']);
+    const config = exactRecord(configuration, [
+      'routeId',
+      'revision',
+      'purpose',
+      'resources',
+      'maxAttempts',
+    ]);
     const operation = exactRecord(context, ['operationId', 'startedAt', 'deadlineAt']);
     if (
       !config ||
@@ -133,7 +149,12 @@ export function createOperationScope(
       if (!rule || !isMethod(rule.method)) return deny('INVALID_SCOPE');
       const analyzed = analyzeUrl(rule.requestUrl);
       // Trusted rules must be canonical fragment-free resource identities.
-      if (!analyzed.ok || analyzed.value.fragment !== undefined || analyzed.value.requestUrl !== rule.requestUrl || isLocalName(analyzed.value.hostname)) {
+      if (
+        !analyzed.ok ||
+        analyzed.value.fragment !== undefined ||
+        analyzed.value.requestUrl !== rule.requestUrl ||
+        isLocalName(analyzed.value.hostname)
+      ) {
         return deny('INVALID_SCOPE');
       }
       const key = resourceKey(rule.method, analyzed.value.requestUrl);
@@ -182,20 +203,34 @@ export function createOperationScope(
       return deny('DEADLINE_EXCEEDED');
     };
 
-    const authorize: OperationScope['authorize'] = (candidateHandle, purpose, method, requestUrl) => {
+    const authorize: OperationScope['authorize'] = (
+      candidateHandle,
+      purpose,
+      method,
+      requestUrl,
+    ) => {
       if (candidateHandle !== handle || purpose !== identity.purpose || !isMethod(method)) {
         return deny('POLICY_DENIED');
       }
       const live = remainingMs();
       if (!live.ok) return live;
       const analyzed = analyzeUrl(requestUrl);
-      if (!analyzed.ok || analyzed.value.fragment !== undefined || !allowed.has(resourceKey(method, analyzed.value.requestUrl))) {
+      if (
+        !analyzed.ok ||
+        analyzed.value.fragment !== undefined ||
+        !allowed.has(resourceKey(method, analyzed.value.requestUrl))
+      ) {
         return deny('POLICY_DENIED');
       }
       return ok(Object.freeze({ ...identity, method, url: analyzed.value }));
     };
 
-    const reserveAttempt: OperationScope['reserveAttempt'] = (candidateHandle, purpose, method, requestUrl) => {
+    const reserveAttempt: OperationScope['reserveAttempt'] = (
+      candidateHandle,
+      purpose,
+      method,
+      requestUrl,
+    ) => {
       const authorized = authorize(candidateHandle, purpose, method, requestUrl);
       if (!authorized.ok) return authorized;
       if (attemptsLeft === 0) return deny('ATTEMPT_LIMIT');
@@ -203,14 +238,16 @@ export function createOperationScope(
       return authorized;
     };
 
-    return ok(Object.freeze({
-      handle,
-      signal,
-      remainingMs,
-      authorize,
-      reserveAttempt,
-      revoke: () => revocation.abort(),
-    }));
+    return ok(
+      Object.freeze({
+        handle,
+        signal,
+        remainingMs,
+        authorize,
+        reserveAttempt,
+        revoke: () => revocation.abort(),
+      }),
+    );
   } catch {
     return deny('INVALID_SCOPE');
   }
