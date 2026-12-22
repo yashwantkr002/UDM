@@ -6,7 +6,7 @@ CR-001 is design-approved as ADR-001. F00 documentation and repository preparati
 17 design-open P0 and 8 design-open P1 = 25 open items. CR-018/023 design approved as ADR-002/003; F01 acceptance verification still gated. Earliest dependent phase ownership below.
 | Gate | Open CRs | Next action |
 |---|---|---|
-| F01 foundation | CR-018 / CR-023 (design locked) | ADR-002 foundation pins verified, later tooling phase-gated; ADR-003 catalog implemented, local validation passed, pinned CI and mapping review pending. Close acceptance before merge. |
+| F01 foundation | CR-018 / CR-023 (design locked) | ADR-002 foundation pins verified, later tooling phase-gated; ADR-003 catalog implemented, local and pinned CI structural validation passed; semantic mapping review pending. Close acceptance before merge. |
 | F02 routing / security | CR-002 P0, CR-007 P0 | Approve routing/network and destination contracts; produce controlled deny-path evidence before claiming usable extraction. |
 | F03 durable infrastructure | CR-003/004/005/010/011/012/015/025/027/028 P0 | Resolve exact contracts and schema, retention, lifecycle, transactions and authorization before dependent implementation. |
 | F04 vertical slice | CR-006 P1, CR-008/009/013/026 P0, CR-017 P1 | Define format confidence, resume identity, publish/cleanup, delivery, processing and disk budgets; require fixture proof. |
@@ -166,3 +166,6 @@ The above proposals are superseded by explicit user approval recorded in [ADR-00
 
 
 2026-12-22 (F01.10 initial CI): [run 51001014675](https://github.com/yashwantkr002/UDM/actions/runs/51001014675) at `bf8edb5` reported Linux lint success and one Biome formatting failure in the new verifier; traceability step not reached. Applied only formatter-specified whitespace/line wraps; local traceability and negative checks passed again. No gate, mapping, status, or dependency weakened. Rerun hosted CI pending.
+
+
+2026-12-22 (F01.10 hosted evidence): [Foundation CI run 51001221962](https://github.com/yashwantkr002/UDM/actions/runs/51001221962) on `e6934a07ce1a6c49b3ea4f90feed74089e7bac3b` completed successfully at 07:34:18 UTC. Both Ubuntu 24.04 x64 job 157454549768 and Windows 2025 x64 job 157454550425: all steps succeeded, including quality and `npm run traceability:verify`. Actual logs confirm 286 decisions, 530 AR/VER pairs, 564 entries, 540 planned, 24 historical scoped passes; rejection of all 13 negative mutations, and malformed CSV rejection by assertion. Both runners also passed 16/16 unit tests and current foundation gates, zero npm vulnerabilities reported. Structural validation verified; semantic mapping is authored against the reconstructed text and still subject to review; do not claim historical equivalence or full AR execution. All 530 AR statuses planned. No F01 acceptance or merge yet; shared foundation scope and coverage/release gates remain.
