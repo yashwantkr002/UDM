@@ -59,6 +59,20 @@ foreach ($name in @('typescript','turbo','vitest','dependency-cruiser')) {
 ```
 Do not paste credentials or npm config. Metadata lists candidates, not test results. After collecting output, propose exact pins, matching @types/node, lint/format tool choices and support ranges; test a minimal workspace in an isolated branch via a real npm lockfile, clean install, build/typecheck/unit and dependency-boundary checks on Windows and CI. Resolve CR-023 separately before F01 acceptance. Main branch remains unchanged pending reviewed PR.
 
+### F01.02 — registry metadata received (user Windows terminal, 2026-12-22)
+The user ran the public-registry metadata query and supplied these exact candidates. **Candidate pins, not approved compatibility lock**:
+
+| Package | Candidate version | Reported Node engine | Additional check |
+|---|---|---|---|
+| typescript | 7.1.2 | `>=16.20.0` | Native compiler binary, project typecheck, downstream API compatibility |
+| turbo | 2.11.17 | Engine field not returned in the provided output | Verify exact binary execution, Windows and CI workspace task graph |
+| vitest | 5.1.2 | `^22.12.0 || ^24.0.0 || >=26.0.0` | Vite peer `^6.4.0 || ^7.0.0 || ^8.0.0`; match `@types/node` with selected Node major |
+| dependency-cruiser | 18.9.1 | `^22 || ^24 || >=26` | Verify actual TypeScript import graph, including deliberately forbidden dependency fixture |
+
+Node 24 and 26 both satisfy the reported engines. This does not prove installability, Turbo engine/platform behavior, or TypeScript API integration. Upstream dependency-cruiser [FAQ](https://github.com/sverweij/dependency-cruiser/blob/main/doc/faq.md) explicitly documents TypeScript 7.1+ support and failure to use TypeScript 7.0's API; TypeScript 7 depends on platform-specific optional native binary packages. Preserve optional dependencies and verify actual graph extraction so a zero-violation result cannot mean an empty graph. [Vitest guide](https://vitest.dev/guide/) requires supported Node and Vite versions; resolve the actual Vite peer and compatible Node typings before pinning.
+
+**Still missing:** Windows Node/npm/Git versions, platform/architecture, Vite and matching Node typings candidate metadata; clean installation, compiler/test/boundary smoke checks and CI. No packages installed, no architecture rule verified, no versions locked, CR-018 remains OPEN. Do not close CR-023 implicitly.
+
 ### CR-023 — traceability preflight
 - Baseline 286 decision IDs and 530 continuous unique AR IDs; 530 planned verification rows.
 - Arithmetic correction: eight API scenario groups total 75, not 76 (8+10+12+5+8+12+10+10).
