@@ -13,7 +13,8 @@
     "packages/*"
   ],
   "scripts": {
-    "toolchain:versions": "node --version && npm --version && tsc --version && turbo --version && vitest --version && depcruise --version && vite --version"
+    "toolchain:versions": "node --version && npm --version && tsc --version && turbo --version && vitest --version && depcruise --version && vite --version",
+    "workspaces:verify": "node scripts/verify-workspaces.mjs"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
