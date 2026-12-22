@@ -125,7 +125,8 @@ function checkAmbient(source) {
   assert.doesNotMatch(source, /\b(?:fetch|WebSocket|XMLHttpRequest|EventSource)\s*\(/);
 }
 for (const directory of scope) {
-  for (const file of sourceFiles(root, directory)) checkAmbient(readFileSync(join(root, file), 'utf8'));
+  for (const file of sourceFiles(root, directory))
+    checkAmbient(readFileSync(join(root, file), 'utf8'));
 }
 assert.throws(() => checkAmbient('globalThis.fetch(input)'));
 assert.throws(() => checkAmbient('new WebSocket(input)'));

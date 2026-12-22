@@ -263,7 +263,10 @@ function validate(baseline, matrix, catalog) {
       planned++;
     } else {
       assert.equal(status, 'passed-scoped', `Invalid case status: ${id}`);
-      assert.ok(kind === 'unit' || kind === 'architecture' || kind === 'integration', `Intent marked passed: ${id}`);
+      assert.ok(
+        kind === 'unit' || kind === 'architecture' || kind === 'integration',
+        `Intent marked passed: ${id}`,
+      );
       assert.match(commit, /^[a-f0-9]{40}$/, `Invalid tested commit: ${id}`);
       assert.match(evidence, /^https:\/\/github\.com\/yashwantkr002\/UDM\/actions\/runs\/\d+\b/);
       assert.ok(

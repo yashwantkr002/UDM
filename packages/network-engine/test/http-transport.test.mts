@@ -5,7 +5,11 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createServer as createTlsServer, getCACertificates, setDefaultCACertificates } from 'node:tls';
+import {
+  createServer as createTlsServer,
+  getCACertificates,
+  setDefaultCACertificates,
+} from 'node:tls';
 import { test, vi } from 'vitest';
 import { createAttemptAuthority, type AttemptAuthority } from '../dist/attempt-authority.js';
 import { matchesPeer } from '../dist/http-exchange.js';
@@ -15,7 +19,8 @@ const host = '127.0.0.1';
 const base = 'http://media.example';
 const url = `${base}/file%2Fpart?key=secret&key=2`;
 const limits = { maxHeaderBytes: 4096, maxBodyBytes: 32 };
-const valid = 'HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nSet-Cookie: a=b\r\n\r\nok';
+const valid =
+  'HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nSet-Cookie: a=b\r\n\r\nok';
 const redirect = (location: string) => `HTTP/1.1 302 Found\r\nLocation: ${location}\r\n\r\n`;
 const request = (requestUrl = url, method = 'GET') => ({ method, requestUrl });
 
@@ -112,7 +117,10 @@ function fixture(port: number, resources = [request()], timeout = 3500, policy =
       if (!result.ok) return result;
       const original = result.value.request;
       const local = { ...original.url, effectivePort: port as 80 };
-      return { ok: true, value: { ...result.value, peer: host, request: { ...original, url: local } } };
+      return {
+        ok: true,
+        value: { ...result.value, peer: host, request: { ...original, url: local } },
+      };
     },
   };
   const transport = createHttpTransport(authority, 'site-page', policy);
@@ -163,7 +171,14 @@ test('UDM-R1-F02-HTTP-002 HEAD permits representation length without reading a b
 
 test('UDM-R1-F02-HTTP-003 rejects missing limits, request overrides and malformed URLs before DNS', async () => {
   const { authority, calls, send } = fixture(80);
-  const throwing = new Proxy({}, { ownKeys() { throw new Error('secret'); } });
+  const throwing = new Proxy(
+    {},
+    {
+      ownKeys() {
+        throw new Error('secret');
+      },
+    },
+  );
   for (const policy of [
     null,
     {},
@@ -195,7 +210,10 @@ test('UDM-R1-F02-HTTP-003 rejects missing limits, request overrides and malforme
 test('UDM-R1-F02-HTTP-004 peer verification compares normalized IPv4, mapped address and exact port', () => {
   const attempt = { peer: '8.8.8.8', request: { url: { effectivePort: 443 } } };
   const verify = (remoteAddress: string, remotePort = 443) =>
-    matchesPeer({ remoteAddress, remotePort } as Socket, attempt as Parameters<typeof matchesPeer>[1]);
+    matchesPeer(
+      { remoteAddress, remotePort } as Socket,
+      attempt as Parameters<typeof matchesPeer>[1],
+    );
   assert.ok(verify('8.8.8.8'));
   assert.ok(verify('::ffff:8.8.8.8'));
   assert.ok(!verify('::8.8.8.8'));
@@ -224,7 +242,9 @@ test('UDM-R1-F02-HTTP-005 actual peer mismatch destroys the stream before a sing
         assert.ok(peer);
         bytes += peer.bytesRead;
         if (!peer.destroyed) {
-          peer.on('data', (chunk) => { bytes += chunk.length; });
+          peer.on('data', (chunk) => {
+            bytes += chunk.length;
+          });
           peer.once('close', () => closed.resolve());
           await closed.promise;
         }
@@ -447,14 +467,23 @@ test('UDM-R1-F02-HTTP-015 exact byte budget counts whitespace and accepts a body
 
 test('UDM-R1-F02-HTTP-016 acquisition and consume errors never reach a socket', async () => {
   const { authority, controller } = fixture(80);
-  const failed = { ...authority, consume: () => { throw new Error('secret'); } };
+  const failed = {
+    ...authority,
+    consume: () => {
+      throw new Error('secret');
+    },
+  };
   const transport = createHttpTransport(failed, 'site-page', limits);
   assert.ok(transport.ok);
   failure(await transport.value.request(request()), 'NETWORK_FAILED');
-  const rejecting = createHttpTransport({
-    ...authority,
-    consume: () => authority.consume({}, null, 'site-page', 'GET', url),
-  }, 'site-page', limits);
+  const rejecting = createHttpTransport(
+    {
+      ...authority,
+      consume: () => authority.consume({}, null, 'site-page', 'GET', url),
+    },
+    'site-page',
+    limits,
+  );
   assert.ok(rejecting.ok);
   failure(await rejecting.value.request(request()), 'GRANT_DENIED');
   controller.abort();
@@ -465,13 +494,17 @@ test('UDM-R1-F02-HTTP-017 shared ten second timer revokes a stalled acquisition'
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
   try {
     const { authority } = fixture(80, [request()], 20_000);
-    const transport = createHttpTransport({
-      ...authority,
-      async acquire(...args) {
-        await once(authority.signal, 'abort');
-        return authority.acquire(...args);
+    const transport = createHttpTransport(
+      {
+        ...authority,
+        async acquire(...args) {
+          await once(authority.signal, 'abort');
+          return authority.acquire(...args);
+        },
       },
-    }, 'site-page', limits);
+      'site-page',
+      limits,
+    );
     assert.ok(transport.ok);
     const pending = transport.value.request(request());
     await vi.advanceTimersByTimeAsync(10_000);
@@ -488,14 +521,18 @@ test('UDM-R1-F02-HTTP-018 expired dial and invalid port fail before writing', as
   const badPort = createHttpTransport(authority, 'site-page', limits);
   assert.ok(badPort.ok);
   failure(await badPort.value.request(request()), 'NETWORK_FAILED');
-  const expired = createHttpTransport({
-    ...authority,
-    consume(...args) {
-      const result = authority.consume(...args);
-      assert.ok(result.ok);
-      return { ok: true, value: { ...result.value, acquisitionDeadline: -1 } };
+  const expired = createHttpTransport(
+    {
+      ...authority,
+      consume(...args) {
+        const result = authority.consume(...args);
+        assert.ok(result.ok);
+        return { ok: true, value: { ...result.value, acquisitionDeadline: -1 } };
+      },
     },
-  }, 'site-page', limits);
+    'site-page',
+    limits,
+  );
   assert.ok(expired.ok);
   failure(await expired.value.request(request()), 'DEADLINE_EXCEEDED');
 });

@@ -21,7 +21,11 @@ export interface Budget {
 export function matchesPeer(socket: Socket, attempt: ConnectionAttempt): boolean {
   const actual = parseIp(socket.remoteAddress);
   const selected = parseIp(attempt.peer);
-  if (!actual || selected?.family !== 4 || socket.remotePort !== attempt.request.url.effectivePort) {
+  if (
+    !actual ||
+    selected?.family !== 4 ||
+    socket.remotePort !== attempt.request.url.effectivePort
+  ) {
     return false;
   }
   const numeric = actual.family === 4 ? actual.value : actual.value - (65535n << 32n);
@@ -133,7 +137,11 @@ export function exchange(
           if (matched !== 4) return fail('RESPONSE_LIMIT');
           if (status >= 300 && status < 400) {
             const locations = headers.location;
-            if (![301, 302, 303, 307, 308].includes(status) || locations?.length !== 1 || !locations[0]) {
+            if (
+              ![301, 302, 303, 307, 308].includes(status) ||
+              locations?.length !== 1 ||
+              !locations[0]
+            ) {
               return fail('REDIRECT_FORBIDDEN');
             }
             return finish(ok({ status, location: locations[0], body: new Uint8Array() }));
@@ -153,7 +161,9 @@ export function exchange(
             if (!arm(false)) return;
             if (!response.complete || response.rawTrailers.length) return fail('NETWORK_FAILED');
             const contentType = headers['content-type']?.[0];
-            finish(ok({ status, ...(contentType ? { contentType } : {}), body: bytes.slice(0, size) }));
+            finish(
+              ok({ status, ...(contentType ? { contentType } : {}), body: bytes.slice(0, size) }),
+            );
           });
         });
         outgoing.end();

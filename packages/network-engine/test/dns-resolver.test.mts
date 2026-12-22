@@ -182,7 +182,11 @@ test('UDM-R1-F02-WIRE-005 rejects malformed resolver settings with no system def
     { ...config, timeoutMs: 0 },
     { ...config, timeoutMs: 1.1 },
     { ...config, timeoutMs: 30001 },
-    new Proxy(config, { ownKeys() { throw new Error('fixture'); } }),
+    new Proxy(config, {
+      ownKeys() {
+        throw new Error('fixture');
+      },
+    }),
   ]) {
     assert.equal(createDnsResolver(settings).ok, false);
   }
@@ -216,9 +220,10 @@ test('UDM-R1-F02-WIRE-006 real TCP dual queries use fresh fragmented replies per
 test('UDM-R1-F02-WIRE-007 actual mixed responses cannot mint a grant', async () => {
   await withServer(
     (sent, socket) => {
-      const data = sent.readUInt16BE(sent.length - 4) === 1
-        ? reply(sent, [record(1, v4), record(1, Buffer.from([127, 0, 0, 1]))])
-        : answer(sent);
+      const data =
+        sent.readUInt16BE(sent.length - 4) === 1
+          ? reply(sent, [record(1, v4), record(1, Buffer.from([127, 0, 0, 1]))])
+          : answer(sent);
       socket.end(frame(data));
     },
     async (port) => {
@@ -240,7 +245,9 @@ test('UDM-R1-F02-WIRE-008 timeout and operation abort close both pending TCP soc
         if (cancel && closed.length === 2) controller.abort();
       },
       async (port, queries, active) => {
-        await assert.rejects(adapter(port, cancel ? 1500 : 300).resolve(absolute, controller.signal));
+        await assert.rejects(
+          adapter(port, cancel ? 1500 : 300).resolve(absolute, controller.signal),
+        );
         assert.equal(queries.length, 2);
         await Promise.all(closed);
         assert.equal(active.size, 0);
@@ -265,9 +272,10 @@ test('UDM-R1-F02-WIRE-009 incomplete and oversized frames fail closed without fa
 test('UDM-R1-F02-WIRE-010 mismatched canonical chains cannot produce valid DNS data', async () => {
   await withServer(
     (sent, socket) => {
-      const response = sent.readUInt16BE(sent.length - 4) === 1
-        ? reply(sent, [record(5, alias), record(1, v4, alias)])
-        : answer(sent);
+      const response =
+        sent.readUInt16BE(sent.length - 4) === 1
+          ? reply(sent, [record(5, alias), record(1, v4, alias)])
+          : answer(sent);
       socket.end(frame(response));
     },
     async (port) => {

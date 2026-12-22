@@ -24,7 +24,8 @@ function redirect(base: AnalyzedUrl, location: string): AnalyzedUrl | undefined 
       if (/[<>"`{}]/.test(resource)) return undefined;
     }
     const parsed = analyzeUrl(candidate);
-    if (!parsed.ok || (base.scheme === 'https' && parsed.value.scheme !== 'https')) return undefined;
+    if (!parsed.ok || (base.scheme === 'https' && parsed.value.scheme !== 'https'))
+      return undefined;
     return parsed.value;
   } catch {
     return undefined;
@@ -54,7 +55,11 @@ export function createHttpTransport(authority: AttemptAuthority, purpose: string
       }
       const method = options?.method;
       const initial = analyzeUrl(options?.requestUrl);
-      if ((method !== 'GET' && method !== 'HEAD') || !initial.ok || initial.value.fragment !== undefined) {
+      if (
+        (method !== 'GET' && method !== 'HEAD') ||
+        !initial.ok ||
+        initial.value.fragment !== undefined
+      ) {
         return deny('POLICY_DENIED');
       }
 

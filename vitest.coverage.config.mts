@@ -10,7 +10,9 @@ export default mergeConfig(
       alias: [
         {
           find: /^\.\.\/dist\/(dns-wire|dns-resolver|http-exchange|http-transport)\.js$/,
-          replacement: fileURLToPath(new URL('./packages/network-engine/src/$1.ts', import.meta.url)),
+          replacement: fileURLToPath(
+            new URL('./packages/network-engine/src/$1.ts', import.meta.url),
+          ),
         },
         {
           find: /^\.\.\/dist\/attempt-authority\.js$/,
