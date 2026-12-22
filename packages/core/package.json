@@ -8,6 +8,14 @@
     "@udm/contracts": "0.0.0"
   },
   "scripts": {
-    "workspace:check": "node ../../scripts/check-workspace.mjs"
+    "workspace:check": "node ../../scripts/check-workspace.mjs",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc --project tsconfig.json",
+    "typecheck": "tsc --project tsconfig.json --noEmit"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
   }
 }

@@ -16,7 +16,10 @@
     "toolchain:versions": "node --version && npm --version && tsc --version && turbo --version && vitest --version && depcruise --version && vite --version",
     "workspaces:verify": "node scripts/verify-workspaces.mjs",
     "graph:preview": "turbo run workspace:check --dry=json --cache=local:rw",
-    "graph:verify": "turbo run workspace:check --cache=local:rw"
+    "graph:verify": "turbo run workspace:check --cache=local:rw",
+    "build": "turbo run build --cache=local:rw",
+    "typecheck": "turbo run typecheck --cache=local:rw",
+    "types:verify": "npm run build && tsc --project tests/types/tsconfig.json && node scripts/verify-compiled-exports.mjs"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
