@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { err, foundationFailure, ok } from '@udm/contracts';
 import { analyzeUrl, OperationContextFactory, readUtcTimestamp } from '@udm/core';
+import { createAddressPolicy } from '@udm/network-engine';
 
 assert.deepEqual(ok(42), { ok: true, value: 42 });
 assert.deepEqual(err('example'), { ok: false, error: 'example' });
@@ -55,3 +56,18 @@ await assert.rejects(import('@udm/core/dist/url-analyzer.js'), {
   code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
 });
 console.log('PASS: compiled immutable URL analyzer and private deep import rejected');
+
+const addressPolicy = createAddressPolicy([]);
+assert.ok(addressPolicy.ok);
+assert.deepEqual(addressPolicy.value.classify('8.8.8.8'), {
+  ok: true,
+  value: { family: 4, address: '8.8.8.8' },
+});
+assert.equal(addressPolicy.value.classify('127.0.0.1').ok, false);
+await assert.rejects(import('@udm/network-engine/dist/ip-address.js'), {
+  code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+});
+await assert.rejects(import('@udm/network-engine/dist/dns-answer-set.js'), {
+  code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+});
+console.log('PASS: compiled network address policy and private deep imports rejected');

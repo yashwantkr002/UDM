@@ -175,7 +175,8 @@ function validate(baseline, matrix, catalog) {
       assert.equal(scope, trace[4], `Rule intent workstream drift: ${id}`);
     } else if (kind !== 'decision-intent') {
       assert.ok(
-        (kind === 'unit' && /^(?:FND-UNIT|UDM-R1-F02-URL)-\d{3}$/.test(id)) ||
+        (kind === 'unit' &&
+          /^(?:FND-UNIT|UDM-R1-F02-URL|UDM-R1-F02-IP|UDM-R1-F02-DNS)-\d{3}$/.test(id)) ||
           (kind === 'architecture' && /^UDM-R1-FND-ARCH-\d{3}$/.test(id)),
         `Unsupported case ID or kind: ${id}`,
       );
@@ -193,6 +194,25 @@ function validate(baseline, matrix, catalog) {
       }
     }
 
+    if (/^UDM-R1-F02-(?:IP|DNS)-/.test(id)) {
+      const ip = id.startsWith('UDM-R1-F02-IP-');
+      assert.equal(kind, 'unit', `Wrong address case layer: ${id}`);
+      assert.equal(
+        scope,
+        ip ? 'F02.03a offline only / F2-NET-002' : 'F02.03a offline only / F2-NET-003',
+        'Invalid F02 address case scope',
+      );
+      if (status !== 'planned') {
+        assert.equal(
+          source,
+          ip
+            ? 'packages/network-engine/test/address-policy.test.mts'
+            : 'packages/network-engine/test/dns-answer-set.test.mts',
+          `Wrong address test source: ${id}`,
+        );
+      }
+    }
+
     if (status === 'planned') {
       assert.deepEqual([source, commit, evidence], ['', '', ''], `Unexecuted case evidence: ${id}`);
       planned++;
@@ -202,7 +222,7 @@ function validate(baseline, matrix, catalog) {
       assert.match(commit, /^[a-f0-9]{40}$/, `Invalid tested commit: ${id}`);
       assert.match(evidence, /^https:\/\/github\.com\/yashwantkr002\/UDM\/actions\/runs\/\d+\b/);
       assert.ok(
-        /^packages\/(?:contracts|core)\/test\/[a-z-]+\.test\.mts$/.test(source) ||
+        /^packages\/(?:contracts|core|network-engine)\/test\/[a-z-]+\.test\.mts$/.test(source) ||
           source === 'scripts/verify-architecture.mjs',
         `Invalid evidence source: ${id}`,
       );
@@ -321,5 +341,13 @@ reject(
     row[4] = 'production network verified';
   },
   /Invalid F02 URL case scope/,
+);
+reject(
+  'invalid F02 address case scope',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-DNS-001');
+    row[4] = 'operational DNS and connection verified';
+  },
+  /Invalid F02 address case scope/,
 );
 console.log('Traceability verification passed.');

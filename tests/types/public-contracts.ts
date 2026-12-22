@@ -14,6 +14,12 @@ import {
   type UrlFailure,
   type UrlInputPolicy,
 } from '@udm/core';
+import {
+  createAddressPolicy,
+  type AddressCandidate,
+  type AddressPolicy,
+  type NetworkPolicyFailure,
+} from '@udm/network-engine';
 
 export const clock: Clock = { now: () => new Date('2026-01-01T00:00:00.000Z') };
 export const timestamp: Result<string, ClockError> = readUtcTimestamp(clock);
@@ -106,3 +112,14 @@ export function readonlyUrlContracts(
 // @ts-expect-error Core URL analyzer is not available through a deep import.
 import type { AnalyzedUrl as HiddenUrl } from '@udm/core/dist/url-analyzer.js';
 export type ForbiddenUrlImport = HiddenUrl;
+
+export const addressPolicy: Result<AddressPolicy, NetworkPolicyFailure> = createAddressPolicy([]);
+export function readonlyAddressCandidate(candidate: AddressCandidate) {
+  // @ts-expect-error Numeric classification data is readonly.
+  candidate.address = '127.0.0.1';
+  // @ts-expect-error Classification data does not expose connection authorization.
+  return candidate.grant;
+}
+// @ts-expect-error Internal engine validators are not exported as a deep import.
+import type { NumericAddress as HiddenAddress } from '@udm/network-engine/dist/ip-address.js';
+export type ForbiddenAddressImport = HiddenAddress;

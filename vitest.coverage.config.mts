@@ -16,12 +16,20 @@ export default mergeConfig(
           find: /^@udm\/core$/,
           replacement: fileURLToPath(new URL('./packages/core/src/index.ts', import.meta.url)),
         },
+        {
+          find: /^@udm\/network-engine$/,
+          replacement: fileURLToPath(new URL('./packages/network-engine/src/index.ts', import.meta.url)),
+        },
       ],
     },
     test: {
       coverage: {
         provider: 'v8',
-        include: ['packages/contracts/src/**/*.ts', 'packages/core/src/**/*.ts'],
+        include: [
+          'packages/contracts/src/**/*.ts',
+          'packages/core/src/**/*.ts',
+          'packages/network-engine/src/**/*.ts',
+        ],
         exclude: ['**/*.d.ts'],
         reporter: ['text', 'json-summary', 'html'],
         reportsDirectory: './coverage/foundation',

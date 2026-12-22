@@ -1,8 +1,8 @@
 import { isAbsolute, relative, resolve } from 'node:path';
 import { existsSync, realpathSync } from 'node:fs';
 
-export const workspaceNames = ['contracts', 'core'];
-const sourceOwner = (path) => /^packages\/(contracts|core)\/src\//.exec(path)?.[1];
+export const workspaceNames = ['contracts', 'core', 'network-engine'];
+const sourceOwner = (path) => /^packages\/(contracts|core|network-engine)\/src\//.exec(path)?.[1];
 
 export function graphPath(root, path) {
   if (typeof path !== 'string') return '';
@@ -34,11 +34,21 @@ export function checkSourceImports(root, modules) {
         (specifier.startsWith('./') || specifier.startsWith('../'));
       const ownSource = relativeImport && sourceOwner(target) === owner;
       const publicContract =
-        owner === 'core' &&
+        (owner === 'core' || owner === 'network-engine') &&
         specifier === '@udm/contracts' &&
         /^packages\/contracts\/dist\/index\.(?:js|d\.ts)$/.test(target);
 
-      if (dependency.couldNotResolve || (!ownSource && !publicContract)) {
+      const publicCore =
+        owner === 'network-engine' &&
+        specifier === '@udm/core' &&
+        /^packages\/core\/dist\/index\.(?:js|d\.ts)$/.test(target);
+      const addressSyntax =
+        from === 'packages/network-engine/src/ip-address.ts' && specifier === 'node:net';
+
+      if (
+        dependency.couldNotResolve ||
+        (!ownSource && !publicContract && !publicCore && !addressSyntax)
+      ) {
         violations.push({
           rule: 'public-entrypoint-only',
           from,

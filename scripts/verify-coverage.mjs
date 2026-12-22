@@ -8,7 +8,7 @@ const provider = '@vitest/coverage-v8';
 const requiredVersion = '5.1.2';
 const floors = Object.freeze({ lines: 90, statements: 90, functions: 90, branches: 85 });
 const metrics = Object.keys(floors);
-const sourceRoots = ['packages/contracts/src', 'packages/core/src'];
+const sourceRoots = ['packages/contracts/src', 'packages/core/src', 'packages/network-engine/src'];
 const barrels = new Set(sourceRoots.map((directory) => `${directory}/index.ts`));
 
 function readJson(path) {

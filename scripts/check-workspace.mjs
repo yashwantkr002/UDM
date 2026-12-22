@@ -8,6 +8,10 @@ const manifest = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'u
 const expected = {
   '@udm/contracts': { directory: 'packages/contracts', dependencies: {} },
   '@udm/core': { directory: 'packages/core', dependencies: { '@udm/contracts': '0.0.0' } },
+  '@udm/network-engine': {
+    directory: 'packages/network-engine',
+    dependencies: { '@udm/contracts': '0.0.0', '@udm/core': '0.0.0' },
+  },
 };
 assert.ok(Object.hasOwn(expected, manifest.name), 'Unexpected workspace');
 const policy = expected[manifest.name];

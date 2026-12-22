@@ -112,6 +112,15 @@ function expectEdge(cwd, report, from, specifier, target) {
   assert.ok(found, `Missing resolved edge: ${from} -> ${specifier} -> ${target}`);
 }
 
+const addressSource = readFileSync(
+  join(root, 'packages/network-engine/src/ip-address.ts'),
+  'utf8',
+);
+assert.equal(
+  addressSource.split('\n').filter((line) => line.includes('node:net')).join('\n'),
+  "import { isIP } from 'node:net';",
+  'IP parser may import only the Node syntax classifier',
+);
 const positive = runCruise(root);
 const positiveViolations = [...positive.report.summary.violations, ...positive.policy];
 assert.deepEqual(positiveViolations, [], 'Production architecture violations');
@@ -184,6 +193,27 @@ for (const filename of [
     `Analyzer failed to resolve actual ${filename} -> contracts public entrypoint`,
   );
 }
+expectEdge(
+  root,
+  positive.report,
+  'packages/network-engine/src/index.ts',
+  './address-policy.js',
+  'packages/network-engine/src/address-policy.ts',
+);
+expectEdge(
+  root,
+  positive.report,
+  'packages/network-engine/src/address-policy.ts',
+  './ip-address.js',
+  'packages/network-engine/src/ip-address.ts',
+);
+expectEdge(
+  root,
+  positive.report,
+  'packages/network-engine/src/address-policy.ts',
+  './dns-answer-set.js',
+  'packages/network-engine/src/dns-answer-set.ts',
+);
 console.log('PASS: real production source graph, public imports and zero violations');
 
 const tempParent = join(root, 'tmp');
@@ -231,6 +261,19 @@ try {
     "import { value } from '../../contracts/dist/index.js';\nexport const bypass = value;\n",
   );
   write('packages/core/src/missing.ts', "import './does-not-exist.js';\n");
+  write('packages/network-engine/src/private.ts', 'export const hidden = 1;\n');
+  write(
+    'packages/core/src/network-bypass.ts',
+    "import { hidden } from '../../network-engine/src/private.js';\nexport const leak = hidden;\n",
+  );
+  write(
+    'packages/network-engine/src/core-bypass.ts',
+    "import type { CoreType } from '../../core/src/cycle-a.js';\nexport type Leak = CoreType;\n",
+  );
+  write(
+    'packages/network-engine/src/raw.ts',
+    "import { request } from 'node:http';\nexport const raw = request;\n",
+  );
   const negative = runCruise(fixture);
   const violations = negative.report.summary.violations;
   for (const name of [
@@ -239,6 +282,9 @@ try {
     'no-node-core',
     'contracts-no-core',
     'core-no-contracts-source',
+    'shared-no-network-engine',
+    'network-engine-no-shared-source',
+    'network-engine-no-raw-node',
   ]) {
     assert.ok(
       violations.some((item) => item.rule?.name === name),
