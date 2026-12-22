@@ -13,7 +13,9 @@ const config = { address: host, port: 53, timeoutMs: 1500 };
 
 function words(...values: number[]) {
   const result = Buffer.alloc(values.length * 2);
-  values.forEach((value, index) => result.writeUInt16BE(value, 2 * index));
+  values.forEach((value, index) => {
+    result.writeUInt16BE(value, 2 * index);
+  });
   return result;
 }
 

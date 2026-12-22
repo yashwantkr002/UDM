@@ -22,10 +22,24 @@ const request = (requestUrl = url, method = 'GET') => ({ method, requestUrl });
 function certificate() {
   const cwd = mkdtempSync(join(tmpdir(), 'udm-tls-'));
   try {
-    execFileSync('openssl', [
-      'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=media.example',
-      '-addext', 'subjectAltName=DNS:media.example', '-keyout', 'key.pem', '-out', 'cert.pem',
-    ], { cwd, stdio: 'ignore' });
+    const args = [
+      'req',
+      '-x509',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-days',
+      '1',
+      '-subj',
+      '/CN=media.example',
+      '-addext',
+      'subjectAltName=DNS:media.example',
+      '-keyout',
+      'key.pem',
+      '-out',
+      'cert.pem',
+    ];
+    execFileSync('openssl', args, { cwd, stdio: 'ignore' });
     return { key: readFileSync(join(cwd, 'key.pem')), cert: readFileSync(join(cwd, 'cert.pem')) };
   } finally {
     rmSync(cwd, { recursive: true, force: true });
@@ -150,14 +164,28 @@ test('UDM-R1-F02-HTTP-002 HEAD permits representation length without reading a b
 test('UDM-R1-F02-HTTP-003 rejects missing limits, request overrides and malformed URLs before DNS', async () => {
   const { authority, calls, send } = fixture(80);
   const throwing = new Proxy({}, { ownKeys() { throw new Error('secret'); } });
-  for (const policy of [null, {}, throwing, { ...limits, maxHeaderBytes: 0 }, { ...limits, maxBodyBytes: 8388609 }, { ...limits, proxy: true }]) {
+  for (const policy of [
+    null,
+    {},
+    throwing,
+    { ...limits, maxHeaderBytes: 0 },
+    { ...limits, maxBodyBytes: 8388609 },
+    { ...limits, proxy: true },
+  ]) {
     failure(createHttpTransport(authority, 'site-page', policy), 'POLICY_DENIED');
   }
   failure(createHttpTransport(authority, 'short-link', limits), 'POLICY_DENIED');
   for (const input of [
-    throwing, null, {}, request('bad'), request(url, 'POST'), request(`${url}#nav`),
-    request('https://user@media.example/'), { ...request(), headers: {} },
-    { ...request(), proxy: host }, { ...request(), body: 'secret' },
+    throwing,
+    null,
+    {},
+    request('bad'),
+    request(url, 'POST'),
+    request(`${url}#nav`),
+    request('https://user@media.example/'),
+    { ...request(), headers: {} },
+    { ...request(), proxy: host },
+    { ...request(), body: 'secret' },
   ]) {
     failure(await send(input), 'POLICY_DENIED');
   }
@@ -323,7 +351,7 @@ test('UDM-R1-F02-HTTP-010 HTTPS downgrade fails before another lookup even with 
 test('UDM-R1-F02-HTTP-011 excessive and truncated body, unsupported encoding and headers fail closed', async () => {
   const cases = [
     ['Content-Length: 9999\r\n\r\n', 'RESPONSE_LIMIT'],
-    ['Transfer-Encoding: chunked\r\n\r\n21\r\n' + 'x'.repeat(33) + '\r\n0\r\n\r\n', 'RESPONSE_LIMIT'],
+    [`Transfer-Encoding: chunked\r\n\r\n21\r\n${'x'.repeat(33)}\r\n0\r\n\r\n`, 'RESPONSE_LIMIT'],
     ['Content-Encoding: gzip\r\n\r\n', 'UNSUPPORTED_CODING'],
     ['Transfer-Encoding: gzip, chunked\r\n\r\n', 'UNSUPPORTED_CODING'],
     ['Trailer: extra\r\n\r\n', 'UNSUPPORTED_CODING'],
