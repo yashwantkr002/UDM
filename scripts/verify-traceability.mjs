@@ -176,13 +176,21 @@ function validate(baseline, matrix, catalog) {
     } else if (kind !== 'decision-intent') {
       assert.ok(
         (kind === 'unit' &&
-          /^(?:FND-UNIT|UDM-R1-F02-URL|UDM-R1-F02-IP|UDM-R1-F02-DNS|UDM-R1-F02-SCOPE|UDM-R1-F02-GRANT)-\d{3}$/.test(
+          /^(?:FND-UNIT|UDM-R1-F02-URL|UDM-R1-F02-IP|UDM-R1-F02-DNS|UDM-R1-F02-SCOPE|UDM-R1-F02-GRANT|UDM-R1-F02-SDK)-\d{3}$/.test(
             id,
           )) ||
           (kind === 'integration' && /^UDM-R1-F02-(WIRE|HTTP)-\d{3}$/.test(id)) ||
           (kind === 'architecture' && /^UDM-R1-FND-ARCH-\d{3}$/.test(id)),
         `Unsupported case ID or kind: ${id}`,
       );
+    }
+
+    if (id.startsWith('UDM-R1-F02-SDK-')) {
+      assert.equal(kind, 'unit');
+      assert.equal(scope, 'F02.05 SDK and fake ports only', 'Invalid F02 SDK scope');
+      if (status !== 'planned') {
+        assert.equal(source, 'packages/extractor-sdk/test/extractor.test.mts');
+      }
     }
 
     if (id.startsWith('UDM-R1-F02-URL-')) {
@@ -270,7 +278,7 @@ function validate(baseline, matrix, catalog) {
       assert.match(commit, /^[a-f0-9]{40}$/, `Invalid tested commit: ${id}`);
       assert.match(evidence, /^https:\/\/github\.com\/yashwantkr002\/UDM\/actions\/runs\/\d+\b/);
       assert.ok(
-        /^packages\/(?:contracts|core|network-engine)\/test\/[a-z-]+\.test\.mts$/.test(source) ||
+        /^packages\/(?:contracts|core|network-engine|extractor-sdk)\/test\/[a-z-]+\.test\.mts$/.test(source) ||
           source === 'scripts/verify-architecture.mjs',
         `Invalid evidence source: ${id}`,
       );
@@ -421,5 +429,13 @@ reject(
     row[4] = 'production isolation verified';
   },
   /Invalid F02 transport scope/,
+);
+reject(
+  'production claim in SDK case',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-SDK-001');
+    row[4] = 'browser isolation verified';
+  },
+  /Invalid F02 SDK scope/,
 );
 console.log('Traceability verification passed.');

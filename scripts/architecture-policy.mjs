@@ -1,8 +1,9 @@
 import { isAbsolute, relative, resolve } from 'node:path';
 import { existsSync, realpathSync } from 'node:fs';
 
-export const workspaceNames = ['contracts', 'core', 'network-engine'];
-const sourceOwner = (path) => /^packages\/(contracts|core|network-engine)\/src\//.exec(path)?.[1];
+export const workspaceNames = ['contracts', 'core', 'extractor-sdk', 'network-engine'];
+const sourceOwner = (path) =>
+  /^packages\/(contracts|core|extractor-sdk|network-engine)\/src\//.exec(path)?.[1];
 
 export function graphPath(root, path) {
   if (typeof path !== 'string') return '';
@@ -34,12 +35,12 @@ export function checkSourceImports(root, modules) {
         (specifier.startsWith('./') || specifier.startsWith('../'));
       const ownSource = relativeImport && sourceOwner(target) === owner;
       const publicContract =
-        (owner === 'core' || owner === 'network-engine') &&
+        (owner === 'core' || owner === 'network-engine' || owner === 'extractor-sdk') &&
         specifier === '@udm/contracts' &&
         /^packages\/contracts\/dist\/index\.(?:js|d\.ts)$/.test(target);
 
       const publicCore =
-        owner === 'network-engine' &&
+        (owner === 'network-engine' || owner === 'extractor-sdk') &&
         specifier === '@udm/core' &&
         /^packages\/core\/dist\/index\.(?:js|d\.ts)$/.test(target);
       const adapterImport =

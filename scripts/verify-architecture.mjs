@@ -234,6 +234,13 @@ for (const [file, names] of [
     .map((item) => item.module.replace(/^node:/, ''));
   assert.deepEqual(builtins.sort(), names.sort());
 }
+expectEdge(
+  root,
+  positive.report,
+  'packages/extractor-sdk/src/index.ts',
+  './extractor.js',
+  'packages/extractor-sdk/src/extractor.ts',
+);
 console.log('PASS: real production source graph, public imports and zero violations');
 
 const tempParent = join(root, 'tmp');
@@ -302,13 +309,32 @@ try {
     'packages/network-engine/src/http-exchange.ts',
     "import { exec } from 'node:child_process';\nexport const wrong = exec;\n",
   );
+  write('packages/extractor-sdk/src/hidden.ts', 'export const hidden = 1;\n');
+  write('packages/core/src/sdk.ts', "import '../../extractor-sdk/src/hidden.js';\n");
+  const sdkImports = {
+    platform: 'node:fs',
+    transport: 'node:http',
+    launch: 'node:child_process',
+    browser: 'playwright',
+    engine: '../../network-engine/src/private.js',
+    deep: '../../core/src/cycle-a.js',
+  };
+  for (const [name, specifier] of Object.entries(sdkImports)) {
+    write('packages/extractor-sdk/src/' + name + '.ts', "import '" + specifier + "';\n");
+  }
   const negative = runCruise(fixture);
+  for (const name of Object.keys(sdkImports)) {
+    const path = 'packages/extractor-sdk/src/' + name + '.ts';
+    assert.ok(negative.policy.some((item) => item.from === path), path);
+  }
+  console.log('PASS: SDK rejects platform, transport, browser, engine and private imports');
   for (const file of ['dns-resolver', 'http-exchange']) {
     assert.ok(negative.policy.some((item) => item.from.endsWith(`/${file}.ts`)));
   }
   console.log('PASS: rejected wrong adapter builtins and ambient network calls');
   const violations = negative.report.summary.violations;
   for (const name of [
+    'no-reverse-sdk',
     'no-circular',
     'no-unresolved',
     'no-node-core',

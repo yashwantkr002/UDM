@@ -13,3 +13,15 @@ export {
   type UrlFailure,
   type UrlInputPolicy,
 } from './url-analyzer.js';
+export {
+  ExtractionScope,
+  extractionFailure,
+  type BrowserPort,
+  type BrowserSession,
+  type ExtractionBinding,
+  type ExtractionContext,
+  type ExtractionError,
+  type ExtractionPorts,
+  type ExtractionResult,
+  type NetworkPort,
+} from './extraction-ports.js';

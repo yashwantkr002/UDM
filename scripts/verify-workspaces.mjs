@@ -10,6 +10,7 @@ const lock = readJson('package-lock.json');
 const workspaces = [
   { name: '@udm/contracts', path: 'packages/contracts' },
   { name: '@udm/core', path: 'packages/core' },
+  { name: '@udm/extractor-sdk', path: 'packages/extractor-sdk' },
   { name: '@udm/network-engine', path: 'packages/network-engine' },
 ];
 
@@ -70,19 +71,26 @@ assert.deepEqual(network.dependencies, {
   [core.name]: core.version,
 });
 assert.deepEqual(lock.packages['packages/network-engine']?.dependencies, network.dependencies);
-for (const manifest of [contracts, core]) {
+const sdk = readJson('packages/extractor-sdk/package.json');
+assert.deepEqual(sdk.dependencies, {
+  [contracts.name]: contracts.version,
+  [core.name]: core.version,
+});
+assert.deepEqual(lock.packages['packages/extractor-sdk']?.dependencies, sdk.dependencies);
+for (const manifest of [contracts, core, network, sdk]) {
   for (const group of [
     'dependencies',
     'devDependencies',
     'optionalDependencies',
     'peerDependencies',
   ]) {
-    assert.equal(manifest[group]?.[network.name], undefined, 'Reverse network dependency');
+    assert.equal(manifest[group]?.[network.name], undefined, 'Unexpected network dependency');
+    assert.equal(manifest[group]?.[sdk.name], undefined, 'Unexpected SDK dependency');
   }
 }
 console.log(
-  'PASS: declared workspace direction network-engine -> core/contracts, core -> contracts',
+  'PASS: network-engine and extractor-sdk depend on core/contracts, core depends on contracts',
 );
 console.log(
-  'Workspace installation smoke checks passed. Source-level import/boundary tests are a later gate.',
+  'Workspace installation smoke checks passed. Source imports are checked by architecture:verify.',
 );

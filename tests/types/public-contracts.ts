@@ -123,3 +123,30 @@ export function readonlyAddressCandidate(candidate: AddressCandidate) {
 // @ts-expect-error Internal engine validators are not exported as a deep import.
 import type { NumericAddress as HiddenAddress } from '@udm/network-engine/dist/ip-address.js';
 export type ForbiddenAddressImport = HiddenAddress;
+
+import type { BrowserSession, ExtractionContext } from '@udm/core';
+import type { ExtractionStrategy, MediaSource, SiteExtractor } from '@udm/extractor-sdk';
+
+export const exampleStrategy: ExtractionStrategy = async (request, context) => {
+  const response = await context.network.request({
+    method: 'GET',
+    requestUrl: request.url.requestUrl,
+  });
+  if (!response.ok) return response;
+  return err({ code: 'UNSUPPORTED_SOURCE', message: 'Unsupported.', retryable: false });
+};
+
+export function sdkBoundaries(sdk: SiteExtractor, context: ExtractionContext, page: BrowserSession) {
+  // @ts-expect-error Immutable metadata.
+  sdk.metadata.id = 'renamed';
+  // @ts-expect-error No ambient credentials or arbitrary headers.
+  context.network.request({ method: 'GET', requestUrl: '', headers: {} });
+  // @ts-expect-error No write methods.
+  context.network.request({ method: 'POST', requestUrl: '' });
+  // @ts-expect-error No raw browser evaluation.
+  page.evaluate('alert(1)');
+  // @ts-expect-error Context exposes no engine grants.
+  return context.grant;
+}
+// @ts-expect-error HLS requires a manifest.
+export const invalidManifest: MediaSource = { type: 'hls', url: 'x' };

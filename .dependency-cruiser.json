@@ -4,7 +4,7 @@
       "name": "no-circular",
       "severity": "error",
       "from": {
-        "path": "^packages/(contracts|core|network-engine)/src/"
+        "path": "^packages/(contracts|core|extractor-sdk|network-engine)/src/"
       },
       "to": {
         "circular": true
@@ -14,7 +14,7 @@
       "name": "no-unresolved",
       "severity": "error",
       "from": {
-        "path": "^packages/(contracts|core|network-engine)/src/"
+        "path": "^packages/(contracts|core|extractor-sdk|network-engine)/src/"
       },
       "to": {
         "couldNotResolve": true
@@ -24,7 +24,7 @@
       "name": "no-node-core",
       "severity": "error",
       "from": {
-        "path": "^packages/(contracts|core)/src/"
+        "path": "^packages/(contracts|core|extractor-sdk)/src/"
       },
       "to": {
         "dependencyTypes": ["core"]
@@ -54,7 +54,7 @@
       "name": "shared-no-network-engine",
       "severity": "error",
       "from": {
-        "path": "^packages/(contracts|core)/src/"
+        "path": "^packages/(contracts|core|extractor-sdk)/src/"
       },
       "to": {
         "path": "^(packages/network-engine/|node_modules/@udm/network-engine/)"
@@ -80,6 +80,16 @@
       "to": {
         "dependencyTypes": ["core"]
       }
+    },
+    {
+      "name": "no-reverse-sdk",
+      "severity": "error",
+      "from": {
+        "path": "^packages/(contracts|core|network-engine)/src/"
+      },
+      "to": {
+        "path": "^(packages/extractor-sdk/|node_modules/@udm/extractor-sdk/)"
+      }
     }
   ],
   "options": {
@@ -91,8 +101,14 @@
       "path": "(^|/)(node_modules|dist)(/|$)"
     },
     "enhancedResolveOptions": {
-      "exportsFields": ["exports"],
-      "conditionNames": ["import", "node", "default"]
+      "exportsFields": [
+        "exports"
+      ],
+      "conditionNames": [
+        "import",
+        "node",
+        "default"
+      ]
     }
   }
 }

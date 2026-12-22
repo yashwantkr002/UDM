@@ -90,3 +90,16 @@ for (const name of ['dns-wire', 'dns-resolver', 'http-exchange', 'http-transport
   });
 }
 console.log('PASS: DNS and socket adapters remain engine-private');
+
+const sdk = await import('@udm/extractor-sdk');
+assert.deepEqual(Object.keys(sdk), ['SDK_VERSION', 'defineExtractor']);
+assert.equal(sdk.SDK_VERSION, '1.0.0');
+for (const name of ['extractor', 'media', 'validation']) {
+  await assert.rejects(import(`@udm/extractor-sdk/dist/${name}.js`), {
+    code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+  });
+}
+await assert.rejects(import('@udm/core/dist/extraction-ports.js'), {
+  code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+});
+console.log('PASS: SDK public exports and private implementation paths');
