@@ -517,7 +517,7 @@ test('UDM-R1-F02-HTTP-017 shared ten second timer revokes a stalled acquisition'
 });
 
 test('UDM-R1-F02-HTTP-018 expired dial and invalid port fail before writing', async () => {
-  const { authority } = fixture(0);
+  const { authority } = fixture(-1);
   const badPort = createHttpTransport(authority, 'site-page', limits);
   assert.ok(badPort.ok);
   failure(await badPort.value.request(request()), 'NETWORK_FAILED');
@@ -535,4 +535,21 @@ test('UDM-R1-F02-HTTP-018 expired dial and invalid port fail before writing', as
   );
   assert.ok(expired.ok);
   failure(await expired.value.request(request()), 'DEADLINE_EXCEEDED');
+
+  // A grant consumed just before revocation must never start a dial.
+  const revoked = createHttpTransport(
+    {
+      ...authority,
+      consume(...args) {
+        const result = authority.consume(...args);
+        assert.ok(result.ok);
+        authority.revoke();
+        return result;
+      },
+    },
+    'site-page',
+    limits,
+  );
+  assert.ok(revoked.ok);
+  failure(await revoked.value.request(request()), 'POLICY_DENIED');
 });
