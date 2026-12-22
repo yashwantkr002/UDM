@@ -1,0 +1,102 @@
+name: Foundation CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foundation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  foundation-checks:
+    name: Foundation (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up exact Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.0'
+          architecture: x64
+          package-manager-cache: false
+
+      - name: Pin and verify npm and runtime
+        run: |
+          if [ "$(npm --version)" != "12.2.0" ]; then
+            npm install --global npm@12.2.0 --registry=https://registry.npmjs.org
+            hash -r
+          fi
+          test "$(node --version)" = "v26.15.0"
+          test "$(npm --version)" = "12.2.0"
+          node -e "const p=require('./package.json'); if(process.versions.node!==p.engines.node || p.engines.npm!=='12.2.0' || p.packageManager!=='npm@12.2.0') process.exit(1);"
+          node --version
+          npm --version
+          node -p "process.platform + ' ' + process.arch"
+
+      - name: Clean dependency installation
+        run: npm ci --include=dev --include=optional --registry=https://registry.npmjs.org
+
+      - name: Record exact installed tools
+        run: |
+          npm run toolchain:versions
+          npm ls --depth=0
+
+      - name: Verify workspace links
+        run: npm run workspaces:verify
+
+      - name: Verify lint and formatting
+        run: npm run quality:verify
+
+      - name: Inspect workspace task graph
+        run: npm run graph:preview
+
+      - name: Execute workspace tasks
+        run: npm run graph:verify
+
+      - name: Repeat workspace tasks
+        run: npm run graph:verify
+
+      - name: Build compiled packages
+        run: npm run build
+
+      - name: Strict source typecheck
+        run: npm run typecheck
+
+      - name: Public type and runtime contract verification
+        run: npm run types:verify
+
+      - name: Dependency boundary positive and negative checks
+        run: npm run architecture:verify
+
+      - name: Package-owned unit tests
+        run: npm test
+
+      - name: Dependency vulnerability audit
+        run: npm audit --audit-level=high --registry=https://registry.npmjs.org
+
+      - name: Check working tree remains clean
+        run: |
+          git diff --exit-code
+          git status --short
+          test -z "$(git status --porcelain)"
+
