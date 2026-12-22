@@ -1,6 +1,8 @@
 import { err, type Failure, type Result } from '@udm/contracts';
 
 const messages = {
+  INVALID_ATTEMPT_POLICY: 'Invalid connection acquisition policy.',
+  GRANT_DENIED: 'The connection grant is not valid for this attempt.',
   INVALID_SCOPE: 'Invalid operation destination scope.',
   POLICY_DENIED: 'The request is not authorized by destination policy.',
   DEADLINE_EXCEEDED: 'The operation deadline was exceeded.',

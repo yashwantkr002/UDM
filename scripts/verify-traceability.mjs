@@ -176,7 +176,7 @@ function validate(baseline, matrix, catalog) {
     } else if (kind !== 'decision-intent') {
       assert.ok(
         (kind === 'unit' &&
-          /^(?:FND-UNIT|UDM-R1-F02-URL|UDM-R1-F02-IP|UDM-R1-F02-DNS|UDM-R1-F02-SCOPE)-\d{3}$/.test(
+          /^(?:FND-UNIT|UDM-R1-F02-URL|UDM-R1-F02-IP|UDM-R1-F02-DNS|UDM-R1-F02-SCOPE|UDM-R1-F02-GRANT)-\d{3}$/.test(
             id,
           )) ||
           (kind === 'architecture' && /^UDM-R1-FND-ARCH-\d{3}$/.test(id)),
@@ -224,6 +224,14 @@ function validate(baseline, matrix, catalog) {
           'packages/network-engine/test/operation-scope.test.mts',
           `Wrong scope test source: ${id}`,
         );
+      }
+    }
+
+    if (id.startsWith('UDM-R1-F02-GRANT-')) {
+      assert.equal(kind, 'unit', `Wrong grant case layer: ${id}`);
+      assert.equal(scope, 'F02.03b2 fake resolver only / F2-NET-003/004', 'Invalid F02 grant case scope');
+      if (status !== 'planned') {
+        assert.equal(source, 'packages/network-engine/test/attempt-authority.test.mts', `Wrong grant test source: ${id}`);
       }
     }
 
@@ -371,5 +379,13 @@ reject(
     row[4] = 'real connection verified';
   },
   /Invalid F02 scope case scope/,
+);
+reject(
+  'invalid F02 grant case scope',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-GRANT-001');
+    row[4] = 'real DNS socket and TLS verified';
+  },
+  /Invalid F02 grant case scope/,
 );
 console.log('Traceability verification passed.');

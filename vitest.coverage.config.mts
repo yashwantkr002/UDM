@@ -9,6 +9,12 @@ export default mergeConfig(
     resolve: {
       alias: [
         {
+          find: /^\.\.\/dist\/attempt-authority\.js$/,
+          replacement: fileURLToPath(
+            new URL('./packages/network-engine/src/attempt-authority.ts', import.meta.url),
+          ),
+        },
+        {
           find: /^\.\.\/dist\/operation-scope\.js$/,
           replacement: fileURLToPath(
             new URL('./packages/network-engine/src/operation-scope.ts', import.meta.url),
