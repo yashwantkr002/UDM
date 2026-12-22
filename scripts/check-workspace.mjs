@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { readFileSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const manifest = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8'));
+const expected = {
+  '@udm/contracts': { directory: 'packages/contracts', dependencies: {} },
+  '@udm/core': { directory: 'packages/core', dependencies: { '@udm/contracts': '0.0.0' } },
+};
+assert.ok(Object.hasOwn(expected, manifest.name), 'Unexpected workspace');
+const policy = expected[manifest.name];
+assert.equal(realpathSync(process.cwd()), realpathSync(join(root, policy.directory)));
+assert.equal(manifest.private, true);
+assert.equal(manifest.version, '0.0.0');
+assert.equal(manifest.type, 'module');
+const internal = (entries) => Object.fromEntries(
+  Object.entries(entries ?? {}).filter(([name]) => name.startsWith('@udm/')),
+);
+assert.deepEqual(internal(manifest.dependencies), policy.dependencies, 'Unexpected internal production dependencies');
+for (const group of ['devDependencies', 'optionalDependencies', 'peerDependencies']) {
+  assert.deepEqual(internal(manifest[group]), {}, `Unexpected internal ${group}`);
+}
+console.log(`PASS: ${manifest.name} workspace manifest boundary`);

@@ -6,5 +6,8 @@
   "description": "Application core — boundary foundation",
   "dependencies": {
     "@udm/contracts": "0.0.0"
+  },
+  "scripts": {
+    "workspace:check": "node ../../scripts/check-workspace.mjs"
   }
 }

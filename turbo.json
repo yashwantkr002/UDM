@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "globalDependencies": [
+    "scripts/check-workspace.mjs"
+  ],
+  "tasks": {
+    "workspace:check": {
+      "dependsOn": [
+        "^workspace:check"
+      ],
+      "outputs": []
+    }
+  }
+}

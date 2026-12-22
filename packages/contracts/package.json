@@ -3,5 +3,8 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Shared public contracts — boundary foundation"
+  "description": "Shared public contracts — boundary foundation",
+  "scripts": {
+    "workspace:check": "node ../../scripts/check-workspace.mjs"
+  }
 }

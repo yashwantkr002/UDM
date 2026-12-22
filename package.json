@@ -14,7 +14,9 @@
   ],
   "scripts": {
     "toolchain:versions": "node --version && npm --version && tsc --version && turbo --version && vitest --version && depcruise --version && vite --version",
-    "workspaces:verify": "node scripts/verify-workspaces.mjs"
+    "workspaces:verify": "node scripts/verify-workspaces.mjs",
+    "graph:preview": "turbo run workspace:check --dry=json --cache=local:rw",
+    "graph:verify": "turbo run workspace:check --cache=local:rw"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
