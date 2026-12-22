@@ -1,0 +1,983 @@
+# UDM Master Tracker — approved baseline v1.0
+
+Snapshot: 2026-12-22 (IST). Source: explicit approvals in the UDM design conversation. Reconstructed register; decision labels normalized where needed, IDs retained. This is design approval, not evidence of code or security verification.
+
+## Status
+
+15/15 LLDs approved; 286 decisions; 530 architecture rules; 32 logical tables (25 + 7 authentication); 53 endpoints (40 + 13 authentication). No implementation or tests executed in this rebuild. No changes to locked rules without a reviewed ADR. Consolidation: ADR-001 / CR-001 approved and locked; 27 open (19 P0, 8 P1). Design resolution is not implementation verification. Repository destination approved: local Git at `D:\Projects\UDM`, initial branch `main`. F00 planning complete; initial import/commit on Windows and evidence pending. F01.01 started (bootstrap prepared), not verified.
+
+| Component | Decision count | Rule range | Design | Implementation |
+|---|---:|---|---|---|
+| LLD-001 Monorepo Architecture | 6 | AR-001–AR-013 | Locked | Not started |
+| LLD-002 Module Boundaries | 7 | AR-014–AR-024 | Locked | Not started |
+| LLD-003 Extractor SDK | 10 | AR-025–AR-038 | Locked | Not started |
+| LLD-004 Extractor Registry | 11 | AR-039–AR-053 | Locked | Not started |
+| LLD-005 URL Analyzer | 12 | AR-054–AR-073 | Locked | Not started |
+| LLD-006 Browser Engine | 14 | AR-074–AR-097 | Locked | Not started |
+| LLD-007 Media Format Engine | 15 | AR-098–AR-122 | Locked | Not started |
+| LLD-008 Download Engine | 17 | AR-123–AR-155 | Locked | Not started |
+| LLD-009 Media Processor | 19 | AR-156–AR-191 | Locked | Not started |
+| LLD-010 Job Management | 23 | AR-192–AR-237 | Locked | Not started |
+| LLD-011 Database Schema | 27 | AR-238–AR-293 | Locked | Not started |
+| LLD-012 API Contracts | 30 | AR-294–AR-352 | Locked | Not started |
+| LLD-013 Security Architecture | 30 | AR-353–AR-420 | Locked | Not started |
+| LLD-014 Platform Adapters | 30 | AR-421–AR-470 | Locked | Not started |
+| LLD-015 Testing Architecture | 35 | AR-471–AR-530 | Locked | Not started |
+
+## Change log
+
+2026-12-22: LLD-001 through LLD-014 approved; DB-ADD-001 and API-ADD-001 recorded under LLD-013. LLD-015 approved, adding 35 decisions and AR-471–530. Baseline snapshot created. Consolidation issue register remains OPEN; no proposed fixes are silently approved.
+
+2026-12-22 (consolidation revision 1): CR-001 approved by user; ADR-001 establishes an explicit, policy-validated direct-media route independent of site extractors, with no generic fallback and no disabled-extractor bypass. AR-066 scope clarified in ADR, original IDs/wording retained. All 530 verification entries remain planned. F00 repo-ready worktree prepared; permanent repository destination and commit pending. Remaining 27 CRs reviewed by earliest dependency gate; none implicitly approved.
+
+2026-12-22 (consolidation revision 2): User approved permanent repository destination local Windows `D:\Projects\UDM` and requested F00 completion / F01.01 start. Repo-ready baseline and Windows initializer prepared. F00 planning complete; execution gate awaits actual first commit and status from Windows. F01.01 bootstrap in progress; no application code/dependencies or new ADR approvals. CR-018/023 remain open.
+
+## Approved consolidation ADRs
+
+| ADR | CR | Decision | Design status | Verification |
+|---|---|---|---|---|
+| ADR-001 | CR-001 | Separate explicit policy-validated direct-media route; no generic fallback or disabled-extractor bypass | Locked | Planned (F02/F04) |
+
+Details: [ADR-001](adr/ADR-001-DIRECT-MEDIA-ROUTING.md); [remaining blockers](adr/CONSOLIDATION-REVIEW.md); [foundation readiness](foundation/FOUNDATION-PREFLIGHT.md).
+
+## Decision and rule register
+
+### LLD-001 — Monorepo Architecture
+
+| Decision ID | Approved decision | Status |
+|---|---|---|
+| LLD-001-D01 | Monorepo architecture | Locked |
+| LLD-001-D02 | npm Workspaces + Turborepo | Locked |
+| LLD-001-D03 | Independent site-specific extractors | Locked |
+| LLD-001-D04 | Shared application core | Locked |
+| LLD-001-D05 | Architecture rules AR-001 to AR-013 | Locked |
+| LLD-001-D06 | Progressive implementation, not all platforms simultaneously | Locked |
+
+| Rule ID | Approved rule | Verification state |
+|---|---|---|
+| AR-001 | No circular dependencies | Planned |
+| AR-002 | No cross-extractor dependencies | Planned |
+| AR-003 | No generic extraction fallback | Planned |
+| AR-004 | No hardcoded media quality options | Planned |
+| AR-005 | No direct database access from extractors | Planned |
+| AR-006 | No UI dependencies inside extraction engine | Planned |
+| AR-007 | Common standardized extractor output | Planned |
+| AR-008 | Platform-specific storage adapters | Planned |
+| AR-009 | No DRM or access-control bypass | Planned |
+| AR-010 | Independent extractor testing | Planned |
+| AR-011 | Constructor-based dependency injection | Planned |
+| AR-012 | No third-party downloader APIs or yt-dlp | Planned |
+| AR-013 | FFmpeg only for media processing | Planned |
+
+### LLD-002 — Module Boundaries
+
+| Decision ID | Approved decision | Status |
+|---|---|---|
+| LLD-002-D01 | Explicit module responsibilities and public interfaces | Locked |
+| LLD-002-D02 | Dependency Inversion Principle and application-owned ports | Locked |
+| LLD-002-D03 | Independent extractor failure containment | Locked |
+| LLD-002-D04 | Single-owner data and repository boundaries | Locked |
+| LLD-002-D05 | Constructor DI with separate composition roots | Locked |
+| LLD-002-D06 | Architecture rules AR-014 to AR-024 | Locked |
+| LLD-002-D07 | Automated dependency boundary enforcement | Locked |
+
+| Rule ID | Approved rule | Verification state |
+|---|---|---|
+| AR-014 | Modules communicate through public interfaces | Planned |
+| AR-015 | Infrastructure implements application-defined ports | Planned |
+| AR-016 | Every business data entity has one owning module | Planned |
+| AR-017 | No cross-module repository access | Planned |
+| AR-018 | Composition Root owns dependency assembly | Planned |
+| AR-019 | No global service locator | Planned |
+| AR-020 | Extractors cannot directly launch download jobs | Planned |
+| AR-021 | Extractor failures must be contained | Planned |
+| AR-022 | Network requests must enforce security policies | Planned |
+| AR-023 | Client applications cannot import server-only packages | Planned |
+| AR-024 | Dependency boundaries must be enforced by automated checks | Planned |
+
+### LLD-003 — Extractor SDK
+
+| Decision ID | Approved decision | Status |
+|---|---|---|
+| LLD-003-D01 | Common SiteExtractor interface and metadata contract | Locked |
+| LLD-003-D02 | Explicit extractor capabilities | Locked |
+| LLD-003-D03 | Deterministic URL matching | Locked |
+| LLD-003-D04 | Extraction request and execution context | Locked |
+| LLD-003-D05 | Independent static and dynamic extraction strategies | Locked |
+| LLD-003-D06 | Standard media source and format contracts | Locked |
+| LLD-003-D07 | Standard extraction results and typed errors | Locked |
+| LLD-003-D08 | Lifecycle, cancellation and resource cleanup | Locked |
+| LLD-003-D09 | Independent versioning and SDK compatibility | Locked |
+| LLD-003-D10 | Architecture rules AR-025 to AR-038 | Locked |
+
+| Rule ID | Approved rule | Verification state |
+|---|---|---|
+| AR-025 | Every extractor implements the common SDK contract | Planned |
+| AR-026 | SDK has no infrastructure implementation dependencies | Planned |
+| AR-027 | Every extractor has a unique immutable ID | Planned |
+| AR-028 | SDK and extractors have independent versioning | Planned |
+| AR-029 | URL matching is deterministic and side-effect-free | Planned |
+| AR-030 | Each extractor owns its extraction strategy | Planned |
+| AR-031 | Extractors use policy-controlled infrastructure ports | Planned |
+| AR-032 | Extraction output must pass runtime validation | Planned |
+| AR-033 | Extractors cannot hardcode available media qualities | Planned |
+| AR-034 | Standardized typed extraction errors | Planned |
+| AR-035 | Mandatory cancellation and deadline support | Planned |
+| AR-036 | Mandatory resource cleanup | Planned |
+| AR-037 | SDK compatibility validation | Planned |
+| AR-038 | Sensitive source details remain internal | Planned |
+
+### LLD-004 — Extractor Registry
+
+| Decision ID | Approved decision | Status |
+|---|---|---|
+| LLD-004-D01 | Hostname-indexed extractor registry | Locked |
+| LLD-004-D02 | Explicit hostname and URL pattern matching | Locked |
+| LLD-004-D03 | Extractor registration and operational states | Locked |
+| LLD-004-D04 | Deterministic priority and conflict resolution | Locked |
+| LLD-004-D05 | Explicit code registration for MVP | Locked |
+| LLD-004-D06 | Metadata and SDK compatibility validation | Locked |
+| LLD-004-D07 | Separate code catalog and persistent configuration | Locked |
+| LLD-004-D08 | Standard registry error contracts | Locked |
+| LLD-004-D09 | Atomic registry snapshots and configuration synchronization | Locked |
+| LLD-004-D10 | Registry testing requirements | Locked |
+| LLD-004-D11 | Architecture rules AR-039 to AR-053 | Locked |
+
+| Rule ID | Approved rule | Verification state |
+|---|---|---|
+| AR-039 | Hostname-indexed extractor resolution | Planned |
+| AR-040 | Explicit registered hostname matching | Planned |
+| AR-041 | Domain matching followed by URL pattern matching | Planned |
+| AR-042 | Unique extractor registration | Planned |
+| AR-043 | Deterministic priority-based resolution | Planned |
+| AR-044 | Ambiguous matches fail closed | Planned |
+| AR-045 | Disabled extractors cannot be bypassed through fallback | Planned |
+| AR-046 | Administrative status separate from runtime health | Planned |
+| AR-047 | Explicit code registration for MVP | Planned |
+| AR-048 | Registration validation before activation | Planned |
+| AR-049 | Registry must not perform extraction | Planned |
+| AR-050 | Separate registry read and management interfaces | Planned |
+| AR-051 | Atomic runtime registry snapshots | Planned |
+| AR-052 | Versioned operational configuration | Planned |
+| AR-053 | Mandatory registry contract and security tests | Planned |
+
+### LLD-005 — URL Analyzer
+
+| Decision ID | Approved decision | Status |
+|---|---|---|
+| LLD-005-D01 | URL Analyzer module responsibilities and boundaries | Locked |
+| LLD-005-D02 | Native WHATWG URL parser | Locked |
+| LLD-005-D03 | Configurable input validation policy | Locked |
+| LLD-005-D04 | Resource-preserving URL normalization | Locked |
+| LLD-005-D05 | Exact hostname identification | Locked |
+| LLD-005-D06 | Controlled short URL and redirect resolution | Locked |
+| LLD-005-D07 | SSRF and network destination security policy | Locked |
+| LLD-005-D08 | Immutable URL analysis contracts | Locked |
+| LLD-005-D09 | Constructor DI and infrastructure ports | Locked |
+| LLD-005-D10 | Standardized error contracts | Locked |
+| LLD-005-D11 | URL Analyzer testing requirements | Locked |
+| LLD-005-D12 | Architecture rules AR-054 to AR-073 | Locked |
+
+| Rule ID | Approved rule | Verification state |
+|---|---|---|
+| AR-054 | Standard WHATWG URL parsing | Planned |
+| AR-055 | HTTP/HTTPS protocol allowlist | Planned |
+| AR-056 | Configurable input length limits | Planned |
+| AR-057 | Embedded URL credentials prohibited | Planned |
+| AR-058 | Resource-preserving URL normalization | Planned |
+| AR-059 | Exact normalized hostname identification | Planned |
+| AR-060 | No automatic subdomain rewriting | Planned |
+| AR-061 | Site-specific canonicalization owned by extractor | Planned |
+| AR-062 | Explicit short-link provider registration | Planned |
+| AR-063 | Bounded redirect resolution | Planned |
+| AR-064 | Security validation at every redirect | Planned |
+| AR-065 | Redirect loop detection | Planned |
+| AR-066 | Final destination registry resolution | Planned |
+| AR-067 | Private and prohibited network destinations blocked | Planned |
+| AR-068 | DNS and connection-level security enforcement | Planned |
+| AR-069 | Immutable analyzed URL contracts | Planned |
+| AR-070 | Standard typed URL analysis errors | Planned |
+| AR-071 | URL analysis cancellation and deadline support | Planned |
+| AR-072 | Sensitive URL information excluded from logs | Planned |
+| AR-073 | Mandatory URL analyzer security tests | Planned |
+
+### LLD-006 — Browser Engine
+
+| Decision ID | Approved decision | Status |
+|---|---|---|
+| LLD-006-D01 | Browser Engine responsibilities and module boundaries | Locked |
+| LLD-006-D02 | Playwright + Chromium initial adapter | Locked |
+| LLD-006-D03 | Shared browser pooling with fresh contexts | Locked |
+| LLD-006-D04 | Configurable browser resource limits | Locked |
+| LLD-006-D05 | Restricted BrowserPort and session contracts | Locked |
+| LLD-006-D06 | Site-specific navigation readiness | Locked |
+| LLD-006-D07 | Browser sandbox and network security | Locked |
+| LLD-006-D08 | Engine-owned lifecycle and automatic cleanup | Locked |
+| LLD-006-D09 | Failure recovery and browser recycling | Locked |
+| LLD-006-D10 | Concurrency, backpressure and per-extractor limits | Locked |
+| LLD-006-D11 | Standard error contracts and observability | Locked |
+| LLD-006-D12 | Browser testing requirements | Locked |
+| LLD-006-D13 | Platform-specific browser execution | Locked |
+| LLD-006-D14 | Architecture rules AR-074 to AR-097 | Locked |
+
+| Rule ID | Approved rule | Verification state |
+|---|---|---|
+| AR-074 | Shared Browser Engine infrastructure | Planned |
+| AR-075 | Browser implementation hidden behind SDK ports | Planned |
+| AR-076 | Playwright and Chromium as initial browser adapter | Planned |
+| AR-077 | Browser instance pooling | Planned |
+| AR-078 | Fresh browser context per extraction job | Planned |
+| AR-079 | No cross-job browser state sharing | Planned |
+| AR-080 | Engine-owned session lifecycle | Planned |
+| AR-081 | Mandatory bounded resource cleanup | Planned |
+| AR-082 | Configurable browser resource limits | Planned |
+| AR-083 | Bounded concurrency and backpressure | Planned |
+| AR-084 | Mandatory cancellation and deadlines | Planned |
+| AR-085 | Site-specific readiness owned by extractors | Planned |
+| AR-086 | No universal network-idle requirement | Planned |
+| AR-087 | Browser sandbox and network isolation | Planned |
+| AR-088 | Security validation for browser network traffic | Planned |
+| AR-089 | Browser permissions restricted by default | Planned |
+| AR-090 | No raw Playwright objects exposed to extractors | Planned |
+| AR-091 | Unhealthy browsers quarantined and recycled | Planned |
+| AR-092 | Standard typed browser errors | Planned |
+| AR-093 | Structured browser observability | Planned |
+| AR-094 | Sensitive browser data excluded from logs | Planned |
+| AR-095 | Mandatory browser isolation and security tests | Planned |
+| AR-096 | Browser execution separated from client UI | Planned |
+| AR-097 | Per-extractor browser concurrency limits | Planned |
+
+### LLD-007 — Media Format Engine
+
+| Decision ID | Approved decision | Status |
+|---|---|---|
+| LLD-007-D01 | Media Format Engine responsibilities and boundaries | Locked |
+| LLD-007-D02 | Direct, HLS and DASH source architecture | Locked |
+| LLD-007-D03 | Standardized media format normalization | Locked |
+| LLD-007-D04 | Actual resolution classification | Locked |
+| LLD-007-D05 | Audio/video stream classification | Locked |
+| LLD-007-D06 | Codec and container compatibility policy | Locked |
+| LLD-007-D07 | Audio-video pairing rules | Locked |
+| LLD-007-D08 | Exact, estimated and unknown file sizes | Locked |
+| LLD-007-D09 | Identity-aware deduplication and deterministic sorting | Locked |
+| LLD-007-D10 | Public download options and internal download plans | Locked |
+| LLD-007-D11 | Expiring source and re-inspection handling | Locked |
+| LLD-007-D12 | Manifest resource limits and security | Locked |
+| LLD-007-D13 | Public interfaces and standardized error contracts | Locked |
+| LLD-007-D14 | Media Engine testing requirements | Locked |
+| LLD-007-D15 | Architecture rules AR-098 to AR-122 | Locked |
+
+| Rule ID | Approved rule | Verification state |
+|---|---|---|
+| AR-098 | Centralized media format normalization | Planned |
+| AR-099 | Standardized direct, HLS and DASH source contracts | Planned |
+| AR-100 | Actual source-derived quality labels | Planned |
+| AR-101 | Unknown metadata must not be fabricated | Planned |
+| AR-102 | Explicit audio/video stream classification | Planned |
+| AR-103 | Codec and container compatibility validation | Planned |
+| AR-104 | Compatible audio-video pairing only | Planned |
+| AR-105 | Preserve original quality by default | Planned |
+| AR-106 | Avoid unnecessary transcoding | Planned |
+| AR-107 | Exact, estimated and unknown sizes distinguished | Planned |
+| AR-108 | Identity-aware format deduplication | Planned |
+| AR-109 | Deterministic format sorting | Planned |
+| AR-110 | Opaque user-facing format identifiers | Planned |
+| AR-111 | Sensitive source references remain internal | Planned |
+| AR-112 | Separate media formats and download options | Planned |
+| AR-113 | Validated download plan generation | Planned |
+| AR-114 | Mandatory source expiry validation | Planned |
+| AR-115 | Source refresh coordinated by application core | Planned |
+| AR-116 | No silent quality downgrade | Planned |
+| AR-117 | Bounded manifest parsing | Planned |
+| AR-118 | Policy-controlled manifest and media requests | Planned |
+| AR-119 | Unsupported protected media rejected | Planned |
+| AR-120 | Standard typed media errors | Planned |
+| AR-121 | Cancellation and deadline enforcement | Planned |
+| AR-122 | Mandatory media engine contract and security tests | Planned |
+
+### LLD-008 — Download Engine
+
+| Decision ID | Approved decision | Status |
+|---|---|---|
+| LLD-008-D01 | Download Engine responsibilities and boundaries | Locked |
+| LLD-008-D02 | Source-type-specific download strategies | Locked |
+| LLD-008-D03 | Direct media and validated range transfers | Locked |
+| LLD-008-D04 | Supported HLS VOD transfer architecture | Locked |
+| LLD-008-D05 | Supported DASH VOD transfer architecture | Locked |
+| LLD-008-D06 | Bounded-memory streaming and backpressure | Locked |
+| LLD-008-D07 | Download execution contracts and lifecycle | Locked |
+| LLD-008-D08 | Capability-based pause, resume and checkpoints | Locked |
+| LLD-008-D09 | Accurate progress, speed and ETA tracking | Locked |
+| LLD-008-D10 | Concurrency and bandwidth management | Locked |
+| LLD-008-D11 | Bounded retry and recovery policies | Locked |
+| LLD-008-D12 | Isolated temporary storage and quotas | Locked |
+| LLD-008-D13 | Artifact integrity verification | Locked |
+| LLD-008-D14 | Download result and platform delivery boundaries | Locked |
+| LLD-008-D15 | Security, typed errors and observability | Locked |
+| LLD-008-D16 | Download Engine testing requirements | Locked |
+| LLD-008-D17 | Architecture rules AR-123 to AR-155 | Locked |
+
+| Rule ID | Approved rule | Verification state |
+|---|---|---|
+| AR-123 | Website-independent Download Engine | Planned |
+| AR-124 | Source-type-specific download strategies | Planned |
+| AR-125 | Validated download plans only | Planned |
+| AR-126 | Bounded-memory streaming | Planned |
+| AR-127 | Mandatory stream backpressure | Planned |
+| AR-128 | Verified HTTP range support | Planned |
+| AR-129 | Range response and resource identity validation | Planned |
+| AR-130 | Ordered segmented media transfer | Planned |
+| AR-131 | Supported unencrypted VOD only for segmented MVP | Planned |
+| AR-132 | Capability-based pause and resume | Planned |
+| AR-133 | Persistent versioned checkpoints | Planned |
+| AR-134 | Source identity validation before resume | Planned |
+| AR-135 | No mixing of changed media resources | Planned |
+| AR-136 | Bounded transfer concurrency | Planned |
+| AR-137 | Configurable bandwidth limits | Planned |
+| AR-138 | Source server rate limits respected | Planned |
+| AR-139 | Bounded retry with exponential backoff and jitter | Planned |
+| AR-140 | Transfer retry separate from job retry | Planned |
+| AR-141 | Accurate progress reporting | Planned |
+| AR-142 | No fabricated progress or ETA | Planned |
+| AR-143 | Isolated temporary workspaces | Planned |
+| AR-144 | Mandatory storage quotas | Planned |
+| AR-145 | Safe internal filesystem references | Planned |
+| AR-146 | Mandatory artifact integrity verification | Planned |
+| AR-147 | Transfer completion separate from job completion | Planned |
+| AR-148 | Mandatory cancellation and deadlines | Planned |
+| AR-149 | Policy-controlled network requests | Planned |
+| AR-150 | Source expiry and authorization enforcement | Planned |
+| AR-151 | Sensitive transfer data excluded from logs | Planned |
+| AR-152 | Platform-independent transfer contracts | Planned |
+| AR-153 | Standard typed download errors | Planned |
+| AR-154 | Structured download observability | Planned |
+| AR-155 | Mandatory download contract and security tests | Planned |
+
+### LLD-009 — Media Processor
+
+| Decision ID | Approved decision | Status |
+|---|---|---|
+| LLD-009-D01 | Media Processor responsibilities and boundaries | Locked |
+| LLD-009-D02 | FFmpeg and FFprobe infrastructure adapters | Locked |
+| LLD-009-D03 | Passthrough, remux, merge and transcoding strategies | Locked |
+| LLD-009-D04 | Mandatory input media probing | Locked |
+| LLD-009-D05 | Safe child process execution | Locked |
+| LLD-009-D06 | HLS and DASH local segment assembly | Locked |
+| LLD-009-D07 | Versioned processing plans | Locked |
+| LLD-009-D08 | Output codec and container compatibility | Locked |
+| LLD-009-D09 | Explicit transcoding and conversion profiles | Locked |
+| LLD-009-D10 | Media Processor contracts and lifecycle | Locked |
+| LLD-009-D11 | CPU, memory and concurrency limits | Locked |
+| LLD-009-D12 | Independent logical processing worker roles | Locked |
+| LLD-009-D13 | Accurate processing progress and ETA | Locked |
+| LLD-009-D14 | Cancellation and recovery from verified artifacts | Locked |
+| LLD-009-D15 | Isolated processing workspaces and storage quotas | Locked |
+| LLD-009-D16 | Output validation and atomic publication | Locked |
+| LLD-009-D17 | Security, dependency management and licensing | Locked |
+| LLD-009-D18 | Typed errors, observability and testing requirements | Locked |
+| LLD-009-D19 | Architecture rules AR-156 to AR-191 | Locked |
+
+| Rule ID | Approved rule | Verification state |
+|---|---|---|
+| AR-156 | Website-independent Media Processor | Planned |
+| AR-157 | FFmpeg restricted to local media processing | Planned |
+| AR-158 | FFprobe restricted to media inspection | Planned |
+| AR-159 | FFmpeg and FFprobe hidden behind adapters | Planned |
+| AR-160 | Verified local artifacts only | Planned |
+| AR-161 | Mandatory input media probing | Planned |
+| AR-162 | Passthrough preferred when processing unnecessary | Planned |
+| AR-163 | Stream-copy processing preferred | Planned |
+| AR-164 | Explicit authorization for transcoding | Planned |
+| AR-165 | Approved conversion profiles only | Planned |
+| AR-166 | Runtime codec and container capability checks | Planned |
+| AR-167 | Versioned executable processing plans | Planned |
+| AR-168 | Container-aware segment assembly | Planned |
+| AR-169 | No incomplete media output publication | Planned |
+| AR-170 | Structured process argument construction | Planned |
+| AR-171 | Shell command execution prohibited | Planned |
+| AR-172 | Arbitrary user-supplied process arguments prohibited | Planned |
+| AR-173 | Trusted executable paths and binary verification | Planned |
+| AR-174 | Mandatory process and network isolation | Planned |
+| AR-175 | Bounded CPU and memory consumption | Planned |
+| AR-176 | Independent processing concurrency limits | Planned |
+| AR-177 | Processing deadlines and cancellation | Planned |
+| AR-178 | Mandatory process tree termination | Planned |
+| AR-179 | Machine-readable processing progress | Planned |
+| AR-180 | No fabricated processing percentage or ETA | Planned |
+| AR-181 | Immutable verified input artifacts | Planned |
+| AR-182 | Isolated processing workspaces | Planned |
+| AR-183 | Mandatory intermediate and output storage quotas | Planned |
+| AR-184 | Mandatory output media verification | Planned |
+| AR-185 | Atomic verified output publication | Planned |
+| AR-186 | Processing recovery from verified artifacts | Planned |
+| AR-187 | Standard typed processing errors | Planned |
+| AR-188 | Structured processing observability | Planned |
+| AR-189 | Sensitive diagnostic data excluded from logs | Planned |
+| AR-190 | FFmpeg distribution licensing review | Planned |
+| AR-191 | Mandatory processing contract and security tests | Planned |
+
+### LLD-010 — Job Management
+
+| Decision ID | Approved decision | Status |
+|---|---|---|
+| LLD-010-D01 | Job Manager responsibilities and module boundaries | Locked |
+| LLD-010-D02 | Separate inspection and download job architecture | Locked |
+| LLD-010-D03 | Complete workflow orchestration | Locked |
+| LLD-010-D04 | Job state machine and allowed transitions | Locked |
+| LLD-010-D05 | Separate job status and execution stage | Locked |
+| LLD-010-D06 | Job entity and independent attempt history | Locked |
+| LLD-010-D07 | Redis/BullMQ queue architecture behind ports | Locked |
+| LLD-010-D08 | At-least-once delivery and idempotent handlers | Locked |
+| LLD-010-D09 | Transactional outbox and versioned domain events | Locked |
+| LLD-010-D10 | Owner-scoped request idempotency | Locked |
+| LLD-010-D11 | Worker leases, heartbeats and fencing tokens | Locked |
+| LLD-010-D12 | Priority scheduling and starvation prevention | Locked |
+| LLD-010-D13 | Distributed resource scheduling and owner quotas | Locked |
+| LLD-010-D14 | Capability-based pause and resume | Locked |
+| LLD-010-D15 | Durable cancellation and race resolution | Locked |
+| LLD-010-D16 | Bounded retries and dead-letter management | Locked |
+| LLD-010-D17 | Crash recovery and queue reconciliation | Locked |
+| LLD-010-D18 | Cross-worker artifact storage and handoff | Locked |
+| LLD-010-D19 | Progress aggregation and device delivery separation | Locked |
+| LLD-010-D20 | Public contracts and optimistic concurrency | Locked |
+| LLD-010-D21 | Retention, cleanup and security policies | Locked |
+| LLD-010-D22 | Typed errors, observability and testing requirements | Locked |
+| LLD-010-D23 | Architecture rules AR-192 to AR-237 | Locked |
+
+| Rule ID | Approved rule | Verification state |
+|---|---|---|
+| AR-192 | Job Manager owns orchestration only | Planned |
+| AR-193 | Separate inspection and download jobs | Planned |
+| AR-194 | Explicit user selection before download creation | Planned |
+| AR-195 | PostgreSQL as durable job source of truth | Planned |
+| AR-196 | Queue infrastructure separate from domain state | Planned |
+| AR-197 | Mandatory job state machine | Planned |
+| AR-198 | Separate job status and execution stage | Planned |
+| AR-199 | Immutable terminal job states | Planned |
+| AR-200 | Independent job attempt records | Planned |
+| AR-201 | Controlled domain state transitions | Planned |
+| AR-202 | Deterministic time-dependent domain behavior | Planned |
+| AR-203 | Application-owned queue interfaces | Planned |
+| AR-204 | Minimal versioned queue payloads | Planned |
+| AR-205 | At-least-once delivery assumptions | Planned |
+| AR-206 | Mandatory idempotent task handlers | Planned |
+| AR-207 | Transactional outbox | Planned |
+| AR-208 | Versioned immutable domain events | Planned |
+| AR-209 | Owner-scoped request idempotency | Planned |
+| AR-210 | Database-enforced duplicate prevention | Planned |
+| AR-211 | Durable worker execution leases | Planned |
+| AR-212 | Mandatory worker heartbeats | Planned |
+| AR-213 | Monotonically increasing fencing tokens | Planned |
+| AR-214 | Stale worker side effects rejected | Planned |
+| AR-215 | Optimistic concurrency control | Planned |
+| AR-216 | Authorized job priorities | Planned |
+| AR-217 | Fair scheduling and starvation prevention | Planned |
+| AR-218 | Per-owner resource quotas | Planned |
+| AR-219 | Distributed resource coordination | Planned |
+| AR-220 | Capability-based pause commands | Planned |
+| AR-221 | Durable cancellation intent | Planned |
+| AR-222 | Transactional cancellation race resolution | Planned |
+| AR-223 | Bounded cumulative retry budgets | Planned |
+| AR-224 | Typed retry classification | Planned |
+| AR-225 | Durable dead-letter records | Planned |
+| AR-226 | Linked successor jobs for manual retry | Planned |
+| AR-227 | Crash recovery and queue reconciliation | Planned |
+| AR-228 | Validated cross-worker artifact handoff | Planned |
+| AR-229 | Stage-specific accurate progress | Planned |
+| AR-230 | Transient progress separate from durable state | Planned |
+| AR-231 | Job completion separate from device delivery | Planned |
+| AR-232 | Output availability separate from job history | Planned |
+| AR-233 | Configurable retention and idempotent cleanup | Planned |
+| AR-234 | Active artifacts protected from cleanup | Planned |
+| AR-235 | Mandatory job ownership authorization | Planned |
+| AR-236 | Structured job and worker observability | Planned |
+| AR-237 | Mandatory job concurrency, recovery and security tests | Planned |
+
+### LLD-011 — Database Schema
+
+| Decision ID | Approved decision | Status |
+|---|---|---|
+| LLD-011-D01 | PostgreSQL and Prisma persistence architecture | Locked |
+| LLD-011-D02 | PostgreSQL, Redis and artifact storage separation | Locked |
+| LLD-011-D03 | 25-table logical database entity catalog | Locked |
+| LLD-011-D04 | Identity and owner abstraction | Locked |
+| LLD-011-D05 | Extractor registration and configuration history | Locked |
+| LLD-011-D06 | Inspection and media metadata schema | Locked |
+| LLD-011-D07 | Encrypted media source persistence | Locked |
+| LLD-011-D08 | Download options and immutable download plans | Locked |
+| LLD-011-D09 | Job entity and attempt persistence | Locked |
+| LLD-011-D10 | Durable leases and monotonic fencing tokens | Locked |
+| LLD-011-D11 | Checkpoint and job command persistence | Locked |
+| LLD-011-D12 | Job events and stage-specific retry budgets | Locked |
+| LLD-011-D13 | Transactional resource reservations | Locked |
+| LLD-011-D14 | Processing plan persistence | Locked |
+| LLD-011-D15 | Artifact, output asset and delivery schema | Locked |
+| LLD-011-D16 | Idempotency, outbox, dead-letter and audit tables | Locked |
+| LLD-011-D17 | Database normalization and data type standards | Locked |
+| LLD-011-D18 | Composite ownership foreign keys and integrity constraints | Locked |
+| LLD-011-D19 | Transaction boundaries and Unit of Work | Locked |
+| LLD-011-D20 | Isolation levels, optimistic concurrency and locking | Locked |
+| LLD-011-D21 | Database indexes and cursor pagination | Locked |
+| LLD-011-D22 | Prisma repository and connection pool architecture | Locked |
+| LLD-011-D23 | Migration and progressive implementation strategy | Locked |
+| LLD-011-D24 | Retention, cleanup and capacity management | Locked |
+| LLD-011-D25 | Database security, encryption and backup policies | Locked |
+| LLD-011-D26 | Typed errors, observability and testing requirements | Locked |
+| LLD-011-D27 | Architecture rules AR-238 to AR-293 | Locked |
+
+| Rule ID | Approved rule | Verification state |
+|---|---|---|
+| AR-238 | PostgreSQL durable relational persistence | Planned |
+| AR-239 | Prisma behind repository adapters | Planned |
+| AR-240 | Media bytes excluded from relational database | Planned |
+| AR-241 | Explicit table ownership | Planned |
+| AR-242 | UUID internal entity identifiers | Planned |
+| AR-243 | External identifiers separate from primary keys | Planned |
+| AR-244 | UTC timestamp persistence | Planned |
+| AR-245 | BIGINT for large counters and file sizes | Planned |
+| AR-246 | Explicit BIGINT API serialization | Planned |
+| AR-247 | Relational columns for constrained business data | Planned |
+| AR-248 | Versioned and validated JSONB documents | Planned |
+| AR-249 | Mandatory owner-scoped relationships | Planned |
+| AR-250 | Composite foreign keys for ownership integrity | Planned |
+| AR-251 | Database-enforced uniqueness | Planned |
+| AR-252 | Database-enforced value constraints | Planned |
+| AR-253 | Controlled referential deletion | Planned |
+| AR-254 | Encrypted sensitive source persistence | Planned |
+| AR-255 | Encryption key versioning | Planned |
+| AR-256 | Immutable download plan revisions | Planned |
+| AR-257 | Immutable processing plan revisions | Planned |
+| AR-258 | Durable job generation and version counters | Planned |
+| AR-259 | Monotonic persistent fencing counters | Planned |
+| AR-260 | One active execution lease per job | Planned |
+| AR-261 | Independent persistent attempt history | Planned |
+| AR-262 | Durable versioned checkpoints | Planned |
+| AR-263 | Persistent stage-specific retry budgets | Planned |
+| AR-264 | Durable job control commands | Planned |
+| AR-265 | Ordered append-only job events | Planned |
+| AR-266 | Transactional resource reservation | Planned |
+| AR-267 | Unique verified output publication | Planned |
+| AR-268 | Artifact metadata separate from media bytes | Planned |
+| AR-269 | Delivery records separate from job completion | Planned |
+| AR-270 | Database-enforced request idempotency | Planned |
+| AR-271 | Transactional outbox persistence | Planned |
+| AR-272 | Recoverable outbox claims | Planned |
+| AR-273 | Durable dead-letter records | Planned |
+| AR-274 | Restricted append-only audit history | Planned |
+| AR-275 | Application-owned transaction boundaries | Planned |
+| AR-276 | Unit of Work abstraction | Planned |
+| AR-277 | Explicit transaction isolation policy | Planned |
+| AR-278 | Bounded database transaction retries | Planned |
+| AR-279 | No external network operations inside transactions | Planned |
+| AR-280 | Query-driven database indexes | Planned |
+| AR-281 | Cursor-based history pagination | Planned |
+| AR-282 | Managed database connection pools | Planned |
+| AR-283 | Git-controlled database migrations | Planned |
+| AR-284 | Applied migrations remain immutable | Planned |
+| AR-285 | Backward-compatible production schema evolution | Planned |
+| AR-286 | No production schema reset or direct schema push | Planned |
+| AR-287 | Configurable data retention | Planned |
+| AR-288 | Reference-aware idempotent cleanup | Planned |
+| AR-289 | Least-privilege database roles | Planned |
+| AR-290 | Parameterized database queries | Planned |
+| AR-291 | Encrypted backups and restore verification | Planned |
+| AR-292 | Structured database errors and observability | Planned |
+| AR-293 | Real PostgreSQL integration and concurrency tests | Planned |
+
+### LLD-012 — API Contracts
+
+| Decision ID | Approved decision | Status |
+|---|---|---|
+| LLD-012-D01 | Shared REST API architecture and Express framework | Locked |
+| LLD-012-D02 | API responsibility boundaries and folder architecture | Locked |
+| LLD-012-D03 | Shared contracts and API naming conventions | Locked |
+| LLD-012-D04 | 40-endpoint logical API catalog | Locked |
+| LLD-012-D05 | Standard success and error response envelopes | Locked |
+| LLD-012-D06 | Asynchronous inspection API and snapshot refresh | Locked |
+| LLD-012-D07 | Media and download option DTOs | Locked |
+| LLD-012-D08 | Download creation API and server-owned plans | Locked |
+| LLD-012-D09 | Job status, stage and available action contracts | Locked |
+| LLD-012-D10 | Pause, resume, cancel and successor retry APIs | Locked |
+| LLD-012-D11 | Owner-scoped mutation idempotency | Locked |
+| LLD-012-D12 | ETag and conditional mutation contracts | Locked |
+| LLD-012-D13 | SSE real-time architecture and polling fallback | Locked |
+| LLD-012-D14 | Accurate stage-specific progress DTOs | Locked |
+| LLD-012-D15 | Output asset API contracts | Locked |
+| LLD-012-D16 | HTTP streaming and byte-range delivery | Locked |
+| LLD-012-D17 | Separate device delivery lifecycle | Locked |
+| LLD-012-D18 | Public and administrative extractor APIs | Locked |
+| LLD-012-D19 | Cursor pagination, filtering and sorting | Locked |
+| LLD-012-D20 | HTTP status and domain error mapping | Locked |
+| LLD-012-D21 | HTTP middleware and validation pipeline | Locked |
+| LLD-012-D22 | API resource limits and security boundaries | Locked |
+| LLD-012-D23 | Shared TypeScript API client and platform transports | Locked |
+| LLD-012-D24 | Bounded client retry policies | Locked |
+| LLD-012-D25 | OpenAPI 3.1 documentation | Locked |
+| LLD-012-D26 | API versioning and compatibility policy | Locked |
+| LLD-012-D27 | Health and runtime capability APIs | Locked |
+| LLD-012-D28 | API observability and planned test scenarios | Locked |
+| LLD-012-D29 | Progressive API implementation strategy | Locked |
+| LLD-012-D30 | Architecture rules AR-294 to AR-352 | Locked |
+
+| Rule ID | Approved rule | Verification state |
+|---|---|---|
+| AR-294 | Shared versioned REST API | Planned |
+| AR-295 | Express and TypeScript HTTP boundary | Planned |
+| AR-296 | Explicit controller responsibility separation | Planned |
+| AR-297 | Application-owned business use cases | Planned |
+| AR-298 | Shared platform-independent public contracts | Planned |
+| AR-299 | Zod runtime request validation | Planned |
+| AR-300 | Strict mutation request schemas | Planned |
+| AR-301 | Explicit domain-to-public DTO mapping | Planned |
+| AR-302 | Standard JSON success envelope | Planned |
+| AR-303 | Standard typed error envelope | Planned |
+| AR-304 | Binary and streaming envelope exceptions | Planned |
+| AR-305 | Consistent API naming conventions | Planned |
+| AR-306 | UTC timestamp serialization | Planned |
+| AR-307 | Decimal string serialization for BIGINT | Planned |
+| AR-308 | Request and correlation identifiers | Planned |
+| AR-309 | Asynchronous inspection acceptance | Planned |
+| AR-310 | Immutable inspection snapshot refresh | Planned |
+| AR-311 | Opaque owner-scoped download options | Planned |
+| AR-312 | No sensitive upstream source exposure | Planned |
+| AR-313 | Server-generated download execution plans | Planned |
+| AR-314 | Separate job status and stage contracts | Planned |
+| AR-315 | Server-calculated available job actions | Planned |
+| AR-316 | Durable asynchronous job commands | Planned |
+| AR-317 | Successor jobs for manual retry | Planned |
+| AR-318 | Mandatory mutation idempotency | Planned |
+| AR-319 | Owner and operation scoped idempotency | Planned |
+| AR-320 | Idempotency payload conflict detection | Planned |
+| AR-321 | Conditional mutations through ETag and If-Match | Planned |
+| AR-322 | Explicit stale version rejection | Planned |
+| AR-323 | SSE as primary progress transport | Planned |
+| AR-324 | Polling fallback | Planned |
+| AR-325 | Durable event replay or snapshot recovery | Planned |
+| AR-326 | Transient progress throttling | Planned |
+| AR-327 | Bounded event-stream connections | Planned |
+| AR-328 | Stage-specific accurate progress contracts | Planned |
+| AR-329 | Unknown progress represented explicitly | Planned |
+| AR-330 | Authorized verified asset delivery | Planned |
+| AR-331 | HTTP byte-range support | Planned |
+| AR-332 | Streaming backpressure | Planned |
+| AR-333 | Separate device delivery confirmation | Planned |
+| AR-334 | No arbitrary client filesystem paths | Planned |
+| AR-335 | Restricted administrative extractor API | Planned |
+| AR-336 | Versioned extractor configuration mutations | Planned |
+| AR-337 | Owner-scoped cursor pagination | Planned |
+| AR-338 | Allowlisted filtering and sorting | Planned |
+| AR-339 | Standard HTTP status mapping | Planned |
+| AR-340 | Centralized domain error mapping | Planned |
+| AR-341 | Mandatory resource authorization | Planned |
+| AR-342 | Configurable API resource limits | Planned |
+| AR-343 | Secure authentication transport | Planned |
+| AR-344 | Shared TypeScript API client | Planned |
+| AR-345 | Platform-specific transport adapters | Planned |
+| AR-346 | Bounded safe client retries | Planned |
+| AR-347 | OpenAPI 3.1 contract documentation | Planned |
+| AR-348 | Backward-compatible API evolution | Planned |
+| AR-349 | Explicit liveness and readiness separation | Planned |
+| AR-350 | Runtime-derived capability reporting | Planned |
+| AR-351 | Structured API observability and redaction | Planned |
+| AR-352 | Automated API contract and integration testing | Planned |
+
+### LLD-013 — Security Architecture
+
+| Decision ID | Approved decision | Status |
+|---|---|---|
+| LLD-013-D01 | Defense-in-depth security architecture and principles | Locked |
+| LLD-013-D02 | STRIDE threat modeling and 26-threat register | Locked |
+| LLD-013-D03 | Explicit trust boundaries and security module architecture | Locked |
+| LLD-013-D04 | Local and remote identity architecture | Locked |
+| LLD-013-D05 | Platform-specific authentication strategy | Locked |
+| LLD-013-D06 | Argon2id password security policy | Locked |
+| LLD-013-D07 | Session lifecycle and credential rotation | Locked |
+| LLD-013-D08 | RBAC and resource ownership authorization | Locked |
+| LLD-013-D09 | 13 additional authentication API endpoints | Locked |
+| LLD-013-D10 | Seven-table additive identity schema extension | Locked |
+| LLD-013-D11 | Centralized network and destination security | Locked |
+| LLD-013-D12 | DNS and actual connection enforcement | Locked |
+| LLD-013-D13 | Browser sandbox and execution isolation | Locked |
+| LLD-013-D14 | Extractor security and authorized media policy | Locked |
+| LLD-013-D15 | FFmpeg and FFprobe processing isolation | Locked |
+| LLD-013-D16 | Filesystem containment and storage security | Locked |
+| LLD-013-D17 | Authenticated encryption and key rotation | Locked |
+| LLD-013-D18 | Environment-specific secrets management | Locked |
+| LLD-013-D19 | API security headers, CORS and CSRF | Locked |
+| LLD-013-D20 | Rate limiting and authentication abuse prevention | Locked |
+| LLD-013-D21 | Transactional resource quotas | Locked |
+| LLD-013-D22 | Database and queue security | Locked |
+| LLD-013-D23 | Platform-specific client security | Locked |
+| LLD-013-D24 | Dependency and software supply chain security | Locked |
+| LLD-013-D25 | Security logging and audit architecture | Locked |
+| LLD-013-D26 | Incident response and emergency containment | Locked |
+| LLD-013-D27 | Standard security errors and configuration baseline | Locked |
+| LLD-013-D28 | Planned security verification scenarios | Locked |
+| LLD-013-D29 | Production security release gates | Locked |
+| LLD-013-D30 | Architecture rules AR-353 to AR-420 | Locked |
+
+| Rule ID | Approved rule | Verification state |
+|---|---|---|
+| AR-353 | Defense-in-depth security architecture | Planned |
+| AR-354 | Deny-by-default security policies | Planned |
+| AR-355 | Least-privilege execution | Planned |
+| AR-356 | Fail-closed security decisions | Planned |
+| AR-357 | Explicit trust boundaries | Planned |
+| AR-358 | STRIDE threat modeling | Planned |
+| AR-359 | Maintained security threat register | Planned |
+| AR-360 | Authenticated local installation | Planned |
+| AR-361 | Loopback-only local service by default | Planned |
+| AR-362 | Authenticated remote execution | Planned |
+| AR-363 | Platform-specific credential transport | Planned |
+| AR-364 | Cryptographically random session credentials | Planned |
+| AR-365 | Argon2id password hashing | Planned |
+| AR-366 | Unique password salts | Planned |
+| AR-367 | Compromised password rejection | Planned |
+| AR-368 | Bounded session lifetime | Planned |
+| AR-369 | Server-side session revocation | Planned |
+| AR-370 | Refresh-token rotation | Planned |
+| AR-371 | Refresh-token reuse detection | Planned |
+| AR-372 | Single-use recovery credentials | Planned |
+| AR-373 | Secure web session cookies | Planned |
+| AR-374 | OS-protected native credential storage | Planned |
+| AR-375 | Server-derived authorization context | Planned |
+| AR-376 | Role and permission enforcement | Planned |
+| AR-377 | Mandatory resource ownership checks | Planned |
+| AR-378 | No implicit administrator access to private media | Planned |
+| AR-379 | Account enumeration resistance | Planned |
+| AR-380 | Administrator MFA for hosted production | Planned |
+| AR-381 | Explicit authentication API contracts | Planned |
+| AR-382 | Additive identity database schema | Planned |
+| AR-383 | Centralized destination security policy | Planned |
+| AR-384 | HTTP and HTTPS protocol allowlist | Planned |
+| AR-385 | Scheme-default port policy | Planned |
+| AR-386 | Private and prohibited destination blocking | Planned |
+| AR-387 | Raw IP URL rejection in MVP | Planned |
+| AR-388 | DNS resolution validation | Planned |
+| AR-389 | Actual connection destination enforcement | Planned |
+| AR-390 | Security validation on every redirect | Planned |
+| AR-391 | Policy enforcement across all network consumers | Planned |
+| AR-392 | Browser sandbox enforcement | Planned |
+| AR-393 | Non-privileged browser execution | Planned |
+| AR-394 | Browser context and state isolation | Planned |
+| AR-395 | Browser permission restrictions | Planned |
+| AR-396 | Browser egress enforcement | Planned |
+| AR-397 | No unrestricted extractor infrastructure access | Planned |
+| AR-398 | Runtime extractor output security validation | Planned |
+| AR-399 | No DRM or access-control bypass | Planned |
+| AR-400 | Trusted media processing executables | Planned |
+| AR-401 | No shell-based media execution | Planned |
+| AR-402 | Allowlisted media processing arguments | Planned |
+| AR-403 | Isolated processor without external network access | Planned |
+| AR-404 | Bounded native process execution | Planned |
+| AR-405 | Filesystem path containment | Planned |
+| AR-406 | Symbolic link and reparse-point protection | Planned |
+| AR-407 | Safe output filename handling | Planned |
+| AR-408 | Owner-isolated artifact storage | Planned |
+| AR-409 | Authenticated encryption for sensitive data | Planned |
+| AR-410 | Versioned encryption keys and rotation | Planned |
+| AR-411 | External production secret storage | Planned |
+| AR-412 | Explicit CORS and CSRF policies | Planned |
+| AR-413 | Restrictive application security headers | Planned |
+| AR-414 | Atomic rate limiting and resource quotas | Planned |
+| AR-415 | Least-privilege database and queue access | Planned |
+| AR-416 | Secure platform execution boundaries | Planned |
+| AR-417 | Verified dependency and binary provenance | Planned |
+| AR-418 | Restricted security audit and sensitive data redaction | Planned |
+| AR-419 | Incident response and emergency containment controls | Planned |
+| AR-420 | Mandatory security testing and production release gates | Planned |
+
+### LLD-014 — Platform Adapters
+
+| Decision ID | Approved decision | Status |
+|---|---|---|
+| LLD-014-D01 | Shared backend and five-platform architecture | Locked |
+| LLD-014-D02 | Three primary client application codebases | Locked |
+| LLD-014-D03 | Platform responsibility boundaries | Locked |
+| LLD-014-D04 | Additive shared client monorepo packages | Locked |
+| LLD-014-D05 | Platform capability matrix and runtime detection | Locked |
+| LLD-014-D06 | Platform SDK architecture | Locked |
+| LLD-014-D07 | Common platform adapter and dependency injection | Locked |
+| LLD-014-D08 | Separate source download and device delivery | Locked |
+| LLD-014-D09 | Delivery contracts and lifecycle | Locked |
+| LLD-014-D10 | React web application architecture | Locked |
+| LLD-014-D11 | PWA installation, caching and offline behavior | Locked |
+| LLD-014-D12 | Electron desktop process architecture | Locked |
+| LLD-014-D13 | Remote and local desktop execution modes | Locked |
+| LLD-014-D14 | Restricted desktop IPC security | Locked |
+| LLD-014-D15 | React Native mobile architecture | Locked |
+| LLD-014-D16 | Android native transfer and storage adapters | Locked |
+| LLD-014-D17 | iOS native transfer and file export adapters | Locked |
+| LLD-014-D18 | Shared client state management | Locked |
+| LLD-014-D19 | Platform-specific authentication adapters | Locked |
+| LLD-014-D20 | Application lifecycle and reconnection | Locked |
+| LLD-014-D21 | Notification architecture and privacy | Locked |
+| LLD-014-D22 | Offline operation and recovery policy | Locked |
+| LLD-014-D23 | Device delivery checkpoints and resume validation | Locked |
+| LLD-014-D24 | File integrity and local publication | Locked |
+| LLD-014-D25 | Shared design system and accessibility | Locked |
+| LLD-014-D26 | Application packaging and distribution | Locked |
+| LLD-014-D27 | Standard platform error contracts | Locked |
+| LLD-014-D28 | 76 planned platform verification scenarios | Locked |
+| LLD-014-D29 | Progressive platform implementation order | Locked |
+| LLD-014-D30 | Architecture rules AR-421 to AR-470 | Locked |
+
+| Rule ID | Approved rule | Verification state |
+|---|---|---|
+| AR-421 | One shared backend across supported platforms | Planned |
+| AR-422 | Three primary client application codebases | Planned |
+| AR-423 | Shared web and PWA implementation | Planned |
+| AR-424 | Shared Android and iOS React Native implementation | Planned |
+| AR-425 | Platform-independent adapter contracts | Planned |
+| AR-426 | Runtime platform capability detection | Planned |
+| AR-427 | No server-only dependencies in clients | Planned |
+| AR-428 | Shared client-core package | Planned |
+| AR-429 | Separate platform SDK package | Planned |
+| AR-430 | Shared design tokens | Planned |
+| AR-431 | Platform-appropriate UI component packages | Planned |
+| AR-432 | No duplicated backend business rules | Planned |
+| AR-433 | Constructor-based platform adapter injection | Planned |
+| AR-434 | Separate source download and device delivery | Planned |
+| AR-435 | Capability-based delivery interfaces | Planned |
+| AR-436 | Independent device delivery lifecycle | Planned |
+| AR-437 | Browser-managed streaming delivery by default | Planned |
+| AR-438 | No full-file memory buffering for large downloads | Planned |
+| AR-439 | Explicit PWA caching policy | Planned |
+| AR-440 | No sensitive service-worker caching | Planned |
+| AR-441 | Offline shell without false offline execution claims | Planned |
+| AR-442 | Restricted Electron renderer | Planned |
+| AR-443 | Allowlisted preload bridge | Planned |
+| AR-444 | Validated desktop IPC sender and payload | Planned |
+| AR-445 | Separate desktop backend execution boundary | Planned |
+| AR-446 | Authenticated remote desktop mode | Planned |
+| AR-447 | Authenticated loopback local desktop mode | Planned |
+| AR-448 | Reuse approved backend persistence architecture | Planned |
+| AR-449 | Progressive standalone desktop provisioning | Planned |
+| AR-450 | Native mobile transfer adapters | Planned |
+| AR-451 | No mobile extraction browser or server processing engine | Planned |
+| AR-452 | Android scoped storage | Planned |
+| AR-453 | Minimum necessary Android permissions | Planned |
+| AR-454 | iOS sandboxed file handling | Planned |
+| AR-455 | OS-managed background transfer restrictions respected | Planned |
+| AR-456 | Platform-specific secure credential adapters | Planned |
+| AR-457 | No raw refresh credentials in desktop renderer | Planned |
+| AR-458 | Serialized native credential refresh | Planned |
+| AR-459 | Separate server and client state ownership | Planned |
+| AR-460 | Authoritative state reconciliation after reconnect | Planned |
+| AR-461 | Capability-aware local notifications | Planned |
+| AR-462 | Privacy-preserving notification content | Planned |
+| AR-463 | Explicit offline mutation policy | Planned |
+| AR-464 | Versioned device delivery checkpoints | Planned |
+| AR-465 | Asset identity verification before delivery resume | Planned |
+| AR-466 | Native file integrity verification before publication | Planned |
+| AR-467 | No false browser file-save confirmation | Planned |
+| AR-468 | Accessible platform-appropriate user interfaces | Planned |
+| AR-469 | Signed releases and verified application updates | Planned |
+| AR-470 | Mandatory platform contract and OS integration testing | Planned |
+
+### LLD-015 — Testing Architecture
+
+| Decision ID | Approved decision | Status |
+|---|---|---|
+| LLD-015-D01 | Testing objectives and layered verification architecture | Locked |
+| LLD-015-D02 | Testing technology stack | Locked |
+| LLD-015-D03 | Testing directory architecture and ownership | Locked |
+| LLD-015-D04 | Isolated environments and Docker-independent local testing | Locked |
+| LLD-015-D05 | Deterministic testing principles | Locked |
+| LLD-015-D06 | Unit testing architecture | Locked |
+| LLD-015-D07 | Reusable contract testing architecture | Locked |
+| LLD-015-D08 | Independent site-specific extractor testing | Locked |
+| LLD-015-D09 | Fixture and authorized live website testing separation | Locked |
+| LLD-015-D10 | Extractor certification and scalability verification | Locked |
+| LLD-015-D11 | Real infrastructure integration testing | Locked |
+| LLD-015-D12 | Database and migration testing | Locked |
+| LLD-015-D13 | Queue and Job Management recovery testing | Locked |
+| LLD-015-D14 | Controlled Network Engine testing | Locked |
+| LLD-015-D15 | Media Format Engine testing | Locked |
+| LLD-015-D16 | Download Engine integrity and recovery testing | Locked |
+| LLD-015-D17 | Media Processor fixture and output testing | Locked |
+| LLD-015-D18 | API contract and integration testing | Locked |
+| LLD-015-D19 | Complete backend system testing | Locked |
+| LLD-015-D20 | Platform-specific end-to-end testing | Locked |
+| LLD-015-D21 | Security testing architecture | Locked |
+| LLD-015-D22 | Property-based invariant testing | Locked |
+| LLD-015-D23 | Performance testing and provisional targets | Locked |
+| LLD-015-D24 | Resilience and fault-injection testing | Locked |
+| LLD-015-D25 | Automated architecture rule enforcement | Locked |
+| LLD-015-D26 | Requirements traceability matrix | Locked |
+| LLD-015-D27 | Code coverage policy | Locked |
+| LLD-015-D28 | Targeted mutation testing | Locked |
+| LLD-015-D29 | Test identification and regression register | Locked |
+| LLD-015-D30 | Standard test execution commands | Locked |
+| LLD-015-D31 | CI/CD pipeline and execution schedule | Locked |
+| LLD-015-D32 | Flaky-test management and evidence reporting | Locked |
+| LLD-015-D33 | Definition of Done and production release gates | Locked |
+| LLD-015-D34 | Progressive testing implementation | Locked |
+| LLD-015-D35 | Architecture rules AR-471 to AR-530 | Locked |
+
+| Rule ID | Approved rule | Verification state |
+|---|---|---|
+| AR-471 | Testing integrated throughout implementation | Planned |
+| AR-472 | Layered testing architecture | Planned |
+| AR-473 | Independent unit and integration test suites | Planned |
+| AR-474 | Reusable module contract test suites | Planned |
+| AR-475 | Mandatory architecture boundary enforcement | Planned |
+| AR-476 | Package-owned tests | Planned |
+| AR-477 | Central cross-module verification suites | Planned |
+| AR-478 | Isolated testing environments | Planned |
+| AR-479 | No production user data in automated tests | Planned |
+| AR-480 | Docker-independent local testing support | Planned |
+| AR-481 | Deterministic clock and identifier dependencies | Planned |
+| AR-482 | Controlled randomness and reproducible seeds | Planned |
+| AR-483 | Controlled network fixture infrastructure | Planned |
+| AR-484 | Behavior-focused unit testing | Planned |
+| AR-485 | Runtime contract compatibility verification | Planned |
+| AR-486 | Independent extractor test suites | Planned |
+| AR-487 | Mandatory extractor SDK certification | Planned |
+| AR-488 | Website-specific fixture collections | Planned |
+| AR-489 | Protected media rejection verification | Planned |
+| AR-490 | Controlled authorized live smoke testing | Planned |
+| AR-491 | Separation of extractor health and registry status | Planned |
+| AR-492 | Affected extractor regression execution | Planned |
+| AR-493 | Full applicable extractor release verification | Planned |
+| AR-494 | Real infrastructure integration testing | Planned |
+| AR-495 | Parallel test infrastructure isolation | Planned |
+| AR-496 | Database constraint and transaction verification | Planned |
+| AR-497 | Migration and upgrade-path testing | Planned |
+| AR-498 | Queue duplicate delivery verification | Planned |
+| AR-499 | Worker lease and fencing verification | Planned |
+| AR-500 | Outbox recovery verification | Planned |
+| AR-501 | Controlled network failure testing | Planned |
+| AR-502 | Production security policies not globally disabled for tests | Planned |
+| AR-503 | Media format normalization verification | Planned |
+| AR-504 | Download byte and segment integrity testing | Planned |
+| AR-505 | Real FFmpeg and FFprobe fixture testing | Planned |
+| AR-506 | Semantic media output verification | Planned |
+| AR-507 | OpenAPI and runtime contract consistency | Planned |
+| AR-508 | Mandatory complete backend vertical-slice test | Planned |
+| AR-509 | Platform-specific end-to-end testing | Planned |
+| AR-510 | Actual OS integration verification | Planned |
+| AR-511 | Security tests in authorized environments | Planned |
+| AR-512 | Property-based invariant testing | Planned |
+| AR-513 | Reproducible property-test failures | Planned |
+| AR-514 | Measured performance acceptance criteria | Planned |
+| AR-515 | Bounded resource consumption verification | Planned |
+| AR-516 | Controlled resilience and fault-injection testing | Planned |
+| AR-517 | Architecture rule traceability matrix | Planned |
+| AR-518 | Implementation-to-verification evidence mapping | Planned |
+| AR-519 | Reviewed code coverage thresholds | Planned |
+| AR-520 | Targeted mutation testing | Planned |
+| AR-521 | Stable verification scenario identifiers | Planned |
+| AR-522 | Mandatory regression tests for reproducible defects | Planned |
+| AR-523 | Standard test execution commands | Planned |
+| AR-524 | Automated pull-request verification | Planned |
+| AR-525 | Release-blocking mandatory CI checks | Planned |
+| AR-526 | Controlled scheduled verification | Planned |
+| AR-527 | Explicit flaky-test management | Planned |
+| AR-528 | Versioned test execution evidence | Planned |
+| AR-529 | Evidence-backed Definition of Done | Planned |
+| AR-530 | Mandatory applicable production release gates | Planned |
+
+## Next work
+
+See [consistency review](adr/CONSOLIDATION-REVIEW.md), [implementation roadmap](IMPLEMENTATION-ROADMAP.md), and [traceability matrix](testing/TRACEABILITY-MATRIX.csv). Future approvals must append dated records, not overwrite this history.
