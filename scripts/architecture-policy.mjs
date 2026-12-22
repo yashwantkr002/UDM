@@ -43,7 +43,10 @@ export function checkSourceImports(root, modules) {
         specifier === '@udm/core' &&
         /^packages\/core\/dist\/index\.(?:js|d\.ts)$/.test(target);
       const addressSyntax =
-        from === 'packages/network-engine/src/ip-address.ts' && specifier === 'node:net';
+        from === 'packages/network-engine/src/ip-address.ts' &&
+        (specifier === 'node:net' || specifier === 'net') &&
+        (target === 'net' || target === 'node:net') &&
+        dependency.dependencyTypes?.includes('core');
 
       if (
         dependency.couldNotResolve ||
