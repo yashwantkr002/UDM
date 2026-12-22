@@ -93,7 +93,9 @@ function trackerBaseline(markdown) {
     Array.from({ length: 530 }, (_, i) => `AR-${pad(i + 1)}`),
     'Locked AR IDs or planned baseline statuses changed',
   );
-  const digest = createHash('sha256').update(JSON.stringify([decisions, rules])).digest('hex');
+  const digest = createHash('sha256')
+    .update(JSON.stringify([decisions, rules]))
+    .digest('hex');
   assert.equal(
     digest,
     '3b595342d554c3e2c73c932d12425b053c8964fd4384d8feed3251191532d732',
@@ -233,35 +235,71 @@ function reject(label, mutate, message) {
 assert.throws(() => csv('a,b\n"broken,x\n', ['a', 'b']), /Malformed CSV/);
 reject('duplicate AR', (m) => m.push(m[0]), /Duplicate or empty AR/);
 reject('missing AR', (m) => m.pop(), /Missing or extra traceability rows/);
-reject('changed rule wording', (m) => {
-  m[0][1] = 'changed';
-}, /Rule wording mismatch/);
-reject('unknown decision', (m) => {
-  m[0][3] = 'LLD-001-D99;LLD-001-D05';
-}, /Unknown decision/);
-reject('wrong decision group', (m) => {
-  m[0][3] = 'LLD-002-D01;LLD-001-D05';
-}, /Wrong decision group/);
-reject('invalid VER link', (m) => {
-  m[0][5] = 'VER-AR-002';
-}, /Verification ID mismatch/);
+reject(
+  'changed rule wording',
+  (m) => {
+    m[0][1] = 'changed';
+  },
+  /Rule wording mismatch/,
+);
+reject(
+  'unknown decision',
+  (m) => {
+    m[0][3] = 'LLD-001-D99;LLD-001-D05';
+  },
+  /Unknown decision/,
+);
+reject(
+  'wrong decision group',
+  (m) => {
+    m[0][3] = 'LLD-002-D01;LLD-001-D05';
+  },
+  /Wrong decision group/,
+);
+reject(
+  'invalid VER link',
+  (m) => {
+    m[0][5] = 'VER-AR-002';
+  },
+  /Verification ID mismatch/,
+);
 reject('duplicate case', (_, c) => c.push(c[0]), /Duplicate or empty case/);
 reject('missing intent', (_, c) => c.shift(), /Missing rule intent/);
-reject('orphan verification', (_, c) => {
-  c[0][2] = 'VER-AR-999';
-}, /Unknown case verification/);
-reject('missing decision-only case', (_, c) => {
-  const index = c.findIndex((row) => row[1] === 'decision-intent');
-  c.splice(index, 1);
-}, /Decision has no catalog links/);
-reject('false rule pass', (m) => {
-  m[0][7] = 'verified';
-}, /Unreviewed rule verification promotion/);
-reject('false intent pass', (_, c) => {
-  c[0][6] = 'passed-scoped';
-}, /Intent marked passed/);
-reject('missing execution evidence', (_, c) => {
-  const row = c.find((record) => record[6] === 'passed-scoped');
-  row[8] = '';
-}, /Invalid tested commit/);
+reject(
+  'orphan verification',
+  (_, c) => {
+    c[0][2] = 'VER-AR-999';
+  },
+  /Unknown case verification/,
+);
+reject(
+  'missing decision-only case',
+  (_, c) => {
+    const index = c.findIndex((row) => row[1] === 'decision-intent');
+    c.splice(index, 1);
+  },
+  /Decision has no catalog links/,
+);
+reject(
+  'false rule pass',
+  (m) => {
+    m[0][7] = 'verified';
+  },
+  /Unreviewed rule verification promotion/,
+);
+reject(
+  'false intent pass',
+  (_, c) => {
+    c[0][6] = 'passed-scoped';
+  },
+  /Intent marked passed/,
+);
+reject(
+  'missing execution evidence',
+  (_, c) => {
+    const row = c.find((record) => record[6] === 'passed-scoped');
+    row[8] = '';
+  },
+  /Invalid tested commit/,
+);
 console.log('Traceability verification passed.');
