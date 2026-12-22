@@ -42,12 +42,12 @@ test('UDM-R1-F02-URL-001 analyzes absolute HTTP and HTTPS with default effective
 });
 
 test('UDM-R1-F02-URL-002 rejects wrong input types and blank input without coercion', () => {
-  const toString = vi.fn(() => 'https://media.example');
-  for (const input of [undefined, null, 12, true, [], { toString }, '']) {
+  const coerce = vi.fn(() => 'https://media.example');
+  for (const input of [undefined, null, 12, true, [], { toString: coerce }, '']) {
     rejected(input, 'INVALID_INPUT');
   }
   rejected(' ', 'INVALID_URL');
-  expect(toString).not.toHaveBeenCalled();
+  expect(coerce).not.toHaveBeenCalled();
 });
 
 test('UDM-R1-F02-URL-003 enforces exact length and tighter configured limit', () => {
