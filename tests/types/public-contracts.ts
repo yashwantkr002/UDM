@@ -154,3 +154,33 @@ export function sdkBoundaries(
 }
 // @ts-expect-error HLS requires a manifest.
 export const invalidManifest: MediaSource = { type: 'hls', url: 'x' };
+
+import type {
+  RegistryConfig,
+  RegistryManager,
+  RegistryReader,
+  RegistrySnapshot,
+  SiteSelection,
+} from '@udm/extractors';
+
+export function registryBoundaries(
+  reader: RegistryReader,
+  manager: RegistryManager,
+  snapshot: RegistrySnapshot,
+  selection: SiteSelection,
+  config: RegistryConfig,
+) {
+  // @ts-expect-error Readers cannot replace configuration.
+  reader.replace(config);
+  // @ts-expect-error Management cannot use the read interface.
+  manager.snapshot();
+  // @ts-expect-error The captured view cannot be revised.
+  snapshot.revision = 2;
+  // @ts-expect-error Registry expects an analyzed URL.
+  snapshot.resolve('https://site.example/watch/id');
+  // @ts-expect-error A matched resource ID is immutable.
+  selection.match.resourceId = 'other';
+  // @ts-expect-error Runtime health is independent of administrative status.
+  manager.replace({ revision: 2, entries: [{ extractorId: 'x', priority: 1, status: 'healthy' }] });
+  return reader.snapshot().revision;
+}

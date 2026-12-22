@@ -10,6 +10,7 @@ const metrics = ['lines', 'statements', 'functions', 'branches'];
 const contracts = 'packages/contracts/src';
 const core = 'packages/core/src';
 const sdk = 'packages/extractor-sdk/src';
+const sites = 'packages/extractors/src';
 const network = 'packages/network-engine/src';
 const logic = `${contracts}/fixture.ts`;
 const barrel = `${contracts}/index.ts`;
@@ -33,11 +34,12 @@ function makeReport(files) {
 function exercise(t, mutate, expectedError) {
   const root = mkdtempSync(join(tmpdir(), 'udm-coverage-gate-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const directory of [contracts, core, sdk, network, 'scripts', 'coverage/foundation']) {
+  const roots = [contracts, core, sdk, sites, network];
+  for (const directory of [...roots, 'scripts', 'coverage/foundation']) {
     mkdirSync(join(root, directory), { recursive: true });
   }
   copyFileSync(verifier, join(root, 'scripts/verify-coverage.mjs'));
-  for (const directory of [contracts, core, sdk, network]) {
+  for (const directory of roots) {
     writeFileSync(
       join(root, directory, 'index.ts'),
       "export { example } from './fixture.js';\nexport type { Example } from './fixture.js';\n",
@@ -46,6 +48,8 @@ function exercise(t, mutate, expectedError) {
   }
   const files = {
     [barrel]: counts(0),
+    [`${sites}/index.ts`]: counts(0),
+    [`${sites}/fixture.ts`]: counts(100),
     [`${sdk}/index.ts`]: counts(0),
     [`${sdk}/fixture.ts`]: counts(100),
     [logic]: counts(100),

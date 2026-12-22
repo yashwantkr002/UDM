@@ -12,6 +12,14 @@ const expected = {
     directory: 'packages/extractor-sdk',
     dependencies: { '@udm/contracts': '0.0.0', '@udm/core': '0.0.0' },
   },
+  '@udm/extractors': {
+    directory: 'packages/extractors',
+    dependencies: {
+      '@udm/contracts': '0.0.0',
+      '@udm/core': '0.0.0',
+      '@udm/extractor-sdk': '0.0.0',
+    },
+  },
   '@udm/network-engine': {
     directory: 'packages/network-engine',
     dependencies: { '@udm/contracts': '0.0.0', '@udm/core': '0.0.0' },

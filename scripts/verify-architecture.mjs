@@ -241,6 +241,13 @@ expectEdge(
   './extractor.js',
   'packages/extractor-sdk/src/extractor.ts',
 );
+expectEdge(
+  root,
+  positive.report,
+  'packages/extractors/src/index.ts',
+  './registry.js',
+  'packages/extractors/src/registry.ts',
+);
 console.log('PASS: real production source graph, public imports and zero violations');
 
 const tempParent = join(root, 'tmp');
@@ -322,7 +329,33 @@ try {
   for (const [name, specifier] of Object.entries(sdkImports)) {
     write(`packages/extractor-sdk/src/${name}.ts`, `import '${specifier}';\n`);
   }
+  write('packages/extractors/src/hidden.ts', 'export const hidden = 1;\n');
+  write('packages/extractor-sdk/src/reverse.ts', "import '../../extractors/src/hidden.js';\n");
+  const registryImports = { ...sdkImports, privateSdk: '../../extractor-sdk/src/hidden.js' };
+  for (const [name, specifier] of Object.entries(registryImports)) {
+    write(`packages/extractors/src/${name}.ts`, `import '${specifier}';\n`);
+  }
+  const siteA = 'packages/extractors/src/sites/a';
+  const siteB = 'packages/extractors/src/sites/b';
+  write(`${siteA}/helper.ts`, 'export const id = 1;\n');
+  write(`${siteB}/helper.ts`, 'export const id = 2;\n');
+  write(`${siteA}/entry.ts`, "import './helper.js';\nimport '../b/helper.js';\n");
   const negative = runCruise(fixture);
+  const imports = negative.policy.filter((item) => item.from === `${siteA}/entry.ts`);
+  assert.deepEqual(
+    imports.map((item) => item.specifier),
+    ['../b/helper.js'],
+  );
+  expectEdge(fixture, negative.report, `${siteA}/entry.ts`, './helper.js', `${siteA}/helper.ts`);
+  console.log('PASS: same-site helper allowed and cross-extractor import rejected');
+  for (const name of Object.keys(registryImports)) {
+    const path = `packages/extractors/src/${name}.ts`;
+    assert.ok(
+      negative.policy.some((item) => item.from === path),
+      path,
+    );
+  }
+  console.log('PASS: registry rejects raw I/O, browser, engine and private imports');
   for (const name of Object.keys(sdkImports)) {
     const path = `packages/extractor-sdk/src/${name}.ts`;
     assert.ok(
@@ -337,6 +370,7 @@ try {
   console.log('PASS: rejected wrong adapter builtins and ambient network calls');
   const violations = negative.report.summary.violations;
   for (const name of [
+    'no-reverse-extractors',
     'no-reverse-sdk',
     'no-circular',
     'no-unresolved',

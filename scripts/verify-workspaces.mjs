@@ -11,6 +11,7 @@ const workspaces = [
   { name: '@udm/contracts', path: 'packages/contracts' },
   { name: '@udm/core', path: 'packages/core' },
   { name: '@udm/extractor-sdk', path: 'packages/extractor-sdk' },
+  { name: '@udm/extractors', path: 'packages/extractors' },
   { name: '@udm/network-engine', path: 'packages/network-engine' },
 ];
 
@@ -77,7 +78,14 @@ assert.deepEqual(sdk.dependencies, {
   [core.name]: core.version,
 });
 assert.deepEqual(lock.packages['packages/extractor-sdk']?.dependencies, sdk.dependencies);
-for (const manifest of [contracts, core, network, sdk]) {
+const extractors = readJson('packages/extractors/package.json');
+assert.deepEqual(extractors.dependencies, {
+  [contracts.name]: contracts.version,
+  [core.name]: core.version,
+  [sdk.name]: sdk.version,
+});
+assert.deepEqual(lock.packages['packages/extractors']?.dependencies, extractors.dependencies);
+for (const manifest of [contracts, core, network, sdk, extractors]) {
   for (const group of [
     'dependencies',
     'devDependencies',
@@ -85,9 +93,13 @@ for (const manifest of [contracts, core, network, sdk]) {
     'peerDependencies',
   ]) {
     assert.equal(manifest[group]?.[network.name], undefined, 'Unexpected network dependency');
-    assert.equal(manifest[group]?.[sdk.name], undefined, 'Unexpected SDK dependency');
+    assert.equal(manifest[group]?.[extractors.name], undefined, 'Unexpected registry dependency');
+    if (manifest !== extractors || group !== 'dependencies') {
+      assert.equal(manifest[group]?.[sdk.name], undefined, 'Unexpected SDK dependency');
+    }
   }
 }
+console.log('PASS: extractors depend on public SDK, core and contracts only');
 console.log(
   'PASS: network-engine and extractor-sdk depend on core/contracts, core depends on contracts',
 );

@@ -41,6 +41,12 @@ export default mergeConfig(
           ),
         },
         {
+          find: /^@udm\/extractors$/,
+          replacement: fileURLToPath(
+            new URL('./packages/extractors/src/index.ts', import.meta.url),
+          ),
+        },
+        {
           find: /^@udm\/network-engine$/,
           replacement: fileURLToPath(
             new URL('./packages/network-engine/src/index.ts', import.meta.url),
@@ -55,6 +61,7 @@ export default mergeConfig(
           'packages/contracts/src/**/*.ts',
           'packages/core/src/**/*.ts',
           'packages/extractor-sdk/src/**/*.ts',
+          'packages/extractors/src/**/*.ts',
           'packages/network-engine/src/**/*.ts',
         ],
         exclude: ['**/*.d.ts'],

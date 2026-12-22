@@ -4,7 +4,7 @@
       "name": "no-circular",
       "severity": "error",
       "from": {
-        "path": "^packages/(contracts|core|extractor-sdk|network-engine)/src/"
+        "path": "^packages/(contracts|core|extractor-sdk|extractors|network-engine)/src/"
       },
       "to": {
         "circular": true
@@ -14,7 +14,7 @@
       "name": "no-unresolved",
       "severity": "error",
       "from": {
-        "path": "^packages/(contracts|core|extractor-sdk|network-engine)/src/"
+        "path": "^packages/(contracts|core|extractor-sdk|extractors|network-engine)/src/"
       },
       "to": {
         "couldNotResolve": true
@@ -24,7 +24,7 @@
       "name": "no-node-core",
       "severity": "error",
       "from": {
-        "path": "^packages/(contracts|core|extractor-sdk)/src/"
+        "path": "^packages/(contracts|core|extractor-sdk|extractors)/src/"
       },
       "to": {
         "dependencyTypes": ["core"]
@@ -54,7 +54,7 @@
       "name": "shared-no-network-engine",
       "severity": "error",
       "from": {
-        "path": "^packages/(contracts|core|extractor-sdk)/src/"
+        "path": "^packages/(contracts|core|extractor-sdk|extractors)/src/"
       },
       "to": {
         "path": "^(packages/network-engine/|node_modules/@udm/network-engine/)"
@@ -89,6 +89,16 @@
       },
       "to": {
         "path": "^(packages/extractor-sdk/|node_modules/@udm/extractor-sdk/)"
+      }
+    },
+    {
+      "name": "no-reverse-extractors",
+      "severity": "error",
+      "from": {
+        "path": "^packages/(contracts|core|extractor-sdk|network-engine)/src/"
+      },
+      "to": {
+        "path": "^(packages/extractors/|node_modules/@udm/extractors/)"
       }
     }
   ],

@@ -12,6 +12,7 @@ const sourceRoots = [
   'packages/contracts/src',
   'packages/core/src',
   'packages/extractor-sdk/src',
+  'packages/extractors/src',
   'packages/network-engine/src',
 ];
 const barrels = new Set(sourceRoots.map((directory) => `${directory}/index.ts`));

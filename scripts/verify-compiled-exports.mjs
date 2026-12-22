@@ -103,3 +103,13 @@ await assert.rejects(import('@udm/core/dist/extraction-ports.js'), {
   code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
 });
 console.log('PASS: SDK public exports and private implementation paths');
+
+const registry = await import('@udm/extractors');
+assert.deepEqual(Object.keys(registry), ['createExtractorRegistry']);
+const empty = registry.createExtractorRegistry([], { revision: 1, entries: [] });
+assert.ok(empty.ok);
+assert.equal(empty.value.reader.snapshot().resolve(url.value).error.code, 'UNREGISTERED_HOST');
+await assert.rejects(import('@udm/extractors/dist/registry.js'), {
+  code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+});
+console.log('PASS: registry public entrypoint and private implementation paths');
