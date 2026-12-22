@@ -1,6 +1,14 @@
 import { err, type Failure, type Result } from '@udm/contracts';
 
 const messages = {
+  PEER_MISMATCH: 'The connected endpoint does not match the selected peer.',
+  TLS_FAILED: 'The TLS connection could not be verified.',
+  NETWORK_FAILED: 'The network exchange failed.',
+  RESPONSE_LIMIT: 'The response exceeded its allowed size.',
+  UNSUPPORTED_CODING: 'The response coding is not supported.',
+  REDIRECT_FORBIDDEN: 'The redirect is not permitted.',
+  REDIRECT_LIMIT: 'The redirect limit was exceeded.',
+  REDIRECT_LOOP: 'The redirect repeats a previous destination.',
   INVALID_ATTEMPT_POLICY: 'Invalid connection acquisition policy.',
   GRANT_DENIED: 'The connection grant is not valid for this attempt.',
   INVALID_SCOPE: 'Invalid operation destination scope.',

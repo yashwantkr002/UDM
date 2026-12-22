@@ -179,6 +179,7 @@ function validate(baseline, matrix, catalog) {
           /^(?:FND-UNIT|UDM-R1-F02-URL|UDM-R1-F02-IP|UDM-R1-F02-DNS|UDM-R1-F02-SCOPE|UDM-R1-F02-GRANT)-\d{3}$/.test(
             id,
           )) ||
+          (kind === 'integration' && /^UDM-R1-F02-(WIRE|HTTP)-\d{3}$/.test(id)) ||
           (kind === 'architecture' && /^UDM-R1-FND-ARCH-\d{3}$/.test(id)),
         `Unsupported case ID or kind: ${id}`,
       );
@@ -243,12 +244,26 @@ function validate(baseline, matrix, catalog) {
       }
     }
 
+    if (/^UDM-R1-F02-(WIRE|HTTP)-/.test(id)) {
+      const wire = id.startsWith('UDM-R1-F02-WIRE-');
+      assert.equal(kind, 'integration');
+      assert.equal(
+        scope,
+        wire ? 'F02.04 controlled DNS only' : 'F02.04 controlled transport only',
+        'Invalid F02 transport scope',
+      );
+      if (status !== 'planned') {
+        const file = wire ? 'dns-resolver' : 'http-transport';
+        assert.equal(source, `packages/network-engine/test/${file}.test.mts`);
+      }
+    }
+
     if (status === 'planned') {
       assert.deepEqual([source, commit, evidence], ['', '', ''], `Unexecuted case evidence: ${id}`);
       planned++;
     } else {
       assert.equal(status, 'passed-scoped', `Invalid case status: ${id}`);
-      assert.ok(kind === 'unit' || kind === 'architecture', `Intent marked passed: ${id}`);
+      assert.ok(kind === 'unit' || kind === 'architecture' || kind === 'integration', `Intent marked passed: ${id}`);
       assert.match(commit, /^[a-f0-9]{40}$/, `Invalid tested commit: ${id}`);
       assert.match(evidence, /^https:\/\/github\.com\/yashwantkr002\/UDM\/actions\/runs\/\d+\b/);
       assert.ok(
@@ -257,7 +272,7 @@ function validate(baseline, matrix, catalog) {
         `Invalid evidence source: ${id}`,
       );
       const sourceText = read(source);
-      if (kind === 'unit') assert.ok(sourceText.includes(id), `Missing unit case: ${id}`);
+      if (kind !== 'architecture') assert.ok(sourceText.includes(id), `Missing unit case: ${id}`);
       passed++;
     }
   }
@@ -395,5 +410,13 @@ reject(
     row[4] = 'real DNS socket and TLS verified';
   },
   /Invalid F02 grant case scope/,
+);
+reject(
+  'production claim in controlled transport case',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-HTTP-001');
+    row[4] = 'production isolation verified';
+  },
+  /Invalid F02 transport scope/,
 );
 console.log('Traceability verification passed.');

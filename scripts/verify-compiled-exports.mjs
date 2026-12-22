@@ -83,3 +83,10 @@ await assert.rejects(import('@udm/network-engine/dist/attempt-authority.js'), {
   code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
 });
 console.log('PASS: resolver port, attempt authority and grant handles remain engine-private');
+
+for (const name of ['dns-wire', 'dns-resolver', 'http-exchange', 'http-transport']) {
+  await assert.rejects(import(`@udm/network-engine/dist/${name}.js`), {
+    code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+  });
+}
+console.log('PASS: DNS and socket adapters remain engine-private');

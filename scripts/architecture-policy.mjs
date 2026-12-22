@@ -42,6 +42,16 @@ export function checkSourceImports(root, modules) {
         owner === 'network-engine' &&
         specifier === '@udm/core' &&
         /^packages\/core\/dist\/index\.(?:js|d\.ts)$/.test(target);
+      const adapterImport =
+        from === 'packages/network-engine/src/dns-resolver.ts' ||
+        from === 'packages/network-engine/src/http-exchange.ts';
+      const builtin = specifier.replace(/^node:/, '');
+      const adapterAllowed =
+        adapterImport &&
+        dependency.dependencyTypes?.includes('core') &&
+        target.replace(/^node:/, '') === builtin &&
+        (builtin === 'net' ||
+          (from.endsWith('/http-exchange.ts') && ['http', 'tls'].includes(builtin)));
       const addressSyntax =
         from === 'packages/network-engine/src/ip-address.ts' &&
         (specifier === 'node:net' || specifier === 'net') &&
@@ -50,7 +60,7 @@ export function checkSourceImports(root, modules) {
 
       if (
         dependency.couldNotResolve ||
-        (!ownSource && !publicContract && !publicCore && !addressSyntax)
+        (!ownSource && !publicContract && !publicCore && !addressSyntax && !adapterAllowed)
       ) {
         violations.push({
           rule: 'public-entrypoint-only',

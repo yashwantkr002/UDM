@@ -121,6 +121,14 @@ assert.equal(
   "import { isIP } from 'node:net';",
   'IP parser may import only the Node syntax classifier',
 );
+function checkAmbient(source) {
+  assert.doesNotMatch(source, /\b(?:fetch|WebSocket|XMLHttpRequest|EventSource)\s*\(/);
+}
+for (const directory of scope) {
+  for (const file of sourceFiles(root, directory)) checkAmbient(readFileSync(join(root, file), 'utf8'));
+}
+assert.throws(() => checkAmbient('globalThis.fetch(input)'));
+assert.throws(() => checkAmbient('new WebSocket(input)'));
 const positive = runCruise(root);
 const positiveViolations = [...positive.report.summary.violations, ...positive.policy];
 assert.deepEqual(positiveViolations, [], 'Production architecture violations');
@@ -214,6 +222,17 @@ expectEdge(
   './dns-answer-set.js',
   'packages/network-engine/src/dns-answer-set.ts',
 );
+for (const [file, names] of [
+  ['dns-resolver', ['net']],
+  ['http-exchange', ['net', 'tls', 'http']],
+]) {
+  const path = `packages/network-engine/src/${file}.ts`;
+  const entry = positive.report.modules.find((item) => graphPath(root, item.source) === path);
+  const builtins = entry.dependencies
+    .filter((item) => item.dependencyTypes.includes('core'))
+    .map((item) => item.module.replace(/^node:/, ''));
+  assert.deepEqual(builtins.sort(), names.sort());
+}
 console.log('PASS: real production source graph, public imports and zero violations');
 
 const tempParent = join(root, 'tmp');
@@ -274,7 +293,19 @@ try {
     'packages/network-engine/src/raw.ts',
     "import { request } from 'node:http';\nexport const raw = request;\n",
   );
+  write(
+    'packages/network-engine/src/dns-resolver.ts',
+    "import { request } from 'node:http';\nexport const wrong = request;\n",
+  );
+  write(
+    'packages/network-engine/src/http-exchange.ts',
+    "import { exec } from 'node:child_process';\nexport const wrong = exec;\n",
+  );
   const negative = runCruise(fixture);
+  for (const file of ['dns-resolver', 'http-exchange']) {
+    assert.ok(negative.policy.some((item) => item.from.endsWith(`/${file}.ts`)));
+  }
+  console.log('PASS: rejected wrong adapter builtins and ambient network calls');
   const violations = negative.report.summary.violations;
   for (const name of [
     'no-circular',

@@ -75,7 +75,7 @@
       "severity": "error",
       "from": {
         "path": "^packages/network-engine/src/",
-        "pathNot": "^packages/network-engine/src/ip-address\\.ts$"
+        "pathNot": "^packages/network-engine/src/(ip-address|dns-resolver|http-exchange)\\.ts$"
       },
       "to": {
         "dependencyTypes": ["core"]
