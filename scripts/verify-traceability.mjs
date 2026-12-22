@@ -229,9 +229,17 @@ function validate(baseline, matrix, catalog) {
 
     if (id.startsWith('UDM-R1-F02-GRANT-')) {
       assert.equal(kind, 'unit', `Wrong grant case layer: ${id}`);
-      assert.equal(scope, 'F02.03b2 fake resolver only / F2-NET-003/004', 'Invalid F02 grant case scope');
+      assert.equal(
+        scope,
+        'F02.03b2 fake resolver only / F2-NET-003/004',
+        'Invalid F02 grant case scope',
+      );
       if (status !== 'planned') {
-        assert.equal(source, 'packages/network-engine/test/attempt-authority.test.mts', `Wrong grant test source: ${id}`);
+        assert.equal(
+          source,
+          'packages/network-engine/test/attempt-authority.test.mts',
+          `Wrong grant test source: ${id}`,
+        );
       }
     }
 

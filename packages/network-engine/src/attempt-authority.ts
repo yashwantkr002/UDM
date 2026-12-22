@@ -2,7 +2,11 @@ import { ok, type Result } from '@udm/contracts';
 import type { Clock } from '@udm/core';
 import { createAddressPolicy } from './address-policy.js';
 import { deny, type NetworkPolicyFailure } from './network-failure.js';
-import { createOperationScope, type OperationScope, type ScopedRequest } from './operation-scope.js';
+import {
+  createOperationScope,
+  type OperationScope,
+  type ScopedRequest,
+} from './operation-scope.js';
 import { exactRecord } from './records.js';
 
 type AttemptResult<T> = Result<T, NetworkPolicyFailure>;
@@ -102,7 +106,10 @@ export function createAttemptAuthority(
   resolver: ResolverPort,
 ): AttemptResult<AttemptAuthority> {
   try {
-    const config = exactRecord(networkConfiguration, ['deploymentDenyCidrs', 'acquisitionTimeoutMs']);
+    const config = exactRecord(networkConfiguration, [
+      'deploymentDenyCidrs',
+      'acquisitionTimeoutMs',
+    ]);
     if (
       !config ||
       typeof config.acquisitionTimeoutMs !== 'number' ||
@@ -136,7 +143,8 @@ export function createAttemptAuthority(
       if (!request.ok) return request;
       const remaining = scope.remainingMs();
       if (!remaining.ok) return remaining;
-      const acquisitionDeadline = performance.now() + Math.min(remaining.value, acquisitionTimeoutMs);
+      const acquisitionDeadline =
+        performance.now() + Math.min(remaining.value, acquisitionTimeoutMs);
       const bounded = stillLive(acquisitionDeadline);
       if (!bounded.ok) return bounded;
       const resolved = await resolveBounded(

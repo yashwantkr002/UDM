@@ -1,7 +1,11 @@
 import type { Result } from '@udm/contracts';
 import type { NetworkPolicyErrorCode, NetworkPolicyFailure } from '@udm/network-engine';
 import { expect, test, vi } from 'vitest';
-import { createAttemptAuthority, type AttemptAuthority, type ResolverPort } from '../dist/attempt-authority.js';
+import {
+  createAttemptAuthority,
+  type AttemptAuthority,
+  type ResolverPort,
+} from '../dist/attempt-authority.js';
 
 const url = 'https://media.example/file%2Fpart?k=1&k=2';
 const alternate = 'https://media.example/other';
@@ -62,24 +66,43 @@ function fixture(
       return implementation(hostname, signal);
     },
   };
-  const authority = success(createAttemptAuthority(
-    scope,
-    operation,
-    controller.signal,
-    { now: () => new Date(wall) },
-    network,
+  const authority = success(
+    createAttemptAuthority(
+      scope,
+      operation,
+      controller.signal,
+      { now: () => new Date(wall) },
+      network,
+      resolver,
+    ),
+  );
+  return {
+    authority,
+    controller,
+    calls,
     resolver,
-  ));
-  return { authority, controller, calls, resolver, setWall: (value: number) => { wall = value; } };
+    setWall: (value: number) => {
+      wall = value;
+    },
+  };
 }
 
-const acquire = (authority: AttemptAuthority) => authority.acquire(authority.handle, 'site-page', 'GET', url);
-const consume = (authority: AttemptAuthority, grant: unknown) => authority.consume(authority.handle, grant, 'site-page', 'GET', url);
+const acquire = (authority: AttemptAuthority) =>
+  authority.acquire(authority.handle, 'site-page', 'GET', url);
+const consume = (authority: AttemptAuthority, grant: unknown) =>
+  authority.consume(authority.handle, grant, 'site-page', 'GET', url);
 
 test('UDM-R1-F02-GRANT-001 resolves the absolute canonical hostname once and selects a deterministic peer', async () => {
   const { authority, calls } = fixture();
   expect(calls.length).toBe(0);
-  const grant = success(await authority.acquire(authority.handle, 'site-page', 'GET', 'HTTPS://MEDIA.EXAMPLE:443/file%2Fpart?k=1&k=2'));
+  const grant = success(
+    await authority.acquire(
+      authority.handle,
+      'site-page',
+      'GET',
+      'HTTPS://MEDIA.EXAMPLE:443/file%2Fpart?k=1&k=2',
+    ),
+  );
   expect(calls.length).toBe(1);
   expect(calls[0]?.hostname).toBe('media.example.');
   expect(calls[0]?.signal.aborted).toBe(false);
@@ -137,7 +160,10 @@ test('UDM-R1-F02-GRANT-003 rejects every incomplete mixed invalid and unqualifie
     [{ a: { status: 'nxdomain' }, aaaa: { status: 'nodata' } }, 'DNS_FAILED'],
     [{ a: { status: 'servfail' }, aaaa: { status: 'nodata' } }, 'DNS_FAILED'],
     [{ a: { status: 'nodata' }, aaaa: { status: 'nodata' } }, 'DNS_FAILED'],
-    [{ a: complete().a, aaaa: { status: 'answers', addresses: ['2606:4700::1'] } }, 'UNSUPPORTED_ADDRESS_FAMILY'],
+    [
+      { a: complete().a, aaaa: { status: 'answers', addresses: ['2606:4700::1'] } },
+      'UNSUPPORTED_ADDRESS_FAMILY',
+    ],
     [{ a: complete().a, aaaa: { status: 'answers', addresses: ['::1'] } }, 'DESTINATION_DENIED'],
     [complete(Array(257).fill('8.8.8.8')), 'DNS_ANSWER_LIMIT'],
   ];
@@ -164,7 +190,14 @@ test('UDM-R1-F02-GRANT-005 forged serialized and foreign grants have no runtime 
   const { authority } = fixture();
   const other = fixture().authority;
   const grant = success(await acquire(authority));
-  for (const candidate of [null, 123, '{}', {}, JSON.parse(JSON.stringify(grant)), Object.create(grant)]) {
+  for (const candidate of [
+    null,
+    123,
+    '{}',
+    {},
+    JSON.parse(JSON.stringify(grant)),
+    Object.create(grant),
+  ]) {
     denied(consume(authority, candidate), 'GRANT_DENIED');
   }
   denied(consume(other, grant), 'GRANT_DENIED');
@@ -188,14 +221,19 @@ test('UDM-R1-F02-GRANT-007 even separately authorized resource and method cannot
   denied(authority.consume(authority.handle, first, 'site-page', 'HEAD', url), 'GRANT_DENIED');
   denied(consume(authority, first), 'GRANT_DENIED');
   const second = success(await acquire(authority));
-  denied(authority.consume(authority.handle, second, 'site-page', 'GET', alternate), 'GRANT_DENIED');
+  denied(
+    authority.consume(authority.handle, second, 'site-page', 'GET', alternate),
+    'GRANT_DENIED',
+  );
   denied(consume(authority, second), 'GRANT_DENIED');
   expect(calls.length).toBe(2);
 });
 
 test('UDM-R1-F02-GRANT-008 each attempt freshly resolves with no alternate peer fallback or cache', async () => {
   let count = 0;
-  const { authority, calls } = fixture(async () => complete(++count === 1 ? ['8.8.8.8'] : ['1.1.1.1']));
+  const { authority, calls } = fixture(async () =>
+    complete(++count === 1 ? ['8.8.8.8'] : ['1.1.1.1']),
+  );
   const first = success(await acquire(authority));
   expect(success(consume(authority, first)).peer).toBe('8.8.8.8');
   const second = success(await acquire(authority));
@@ -205,11 +243,14 @@ test('UDM-R1-F02-GRANT-008 each attempt freshly resolves with no alternate peer 
 
 test('UDM-R1-F02-GRANT-009 resolver throws and rejection are sanitized and spend attempts without retry', async () => {
   let count = 0;
-  const { authority, calls } = fixture(() => {
-    const error = new Error('private-source-token');
-    if (++count === 1) throw error;
-    return Promise.reject(error);
-  }, { ...scopeConfig(), maxAttempts: 2 });
+  const { authority, calls } = fixture(
+    () => {
+      const error = new Error('private-source-token');
+      if (++count === 1) throw error;
+      return Promise.reject(error);
+    },
+    { ...scopeConfig(), maxAttempts: 2 },
+  );
   for (let index = 0; index < 2; index++) {
     const result = await acquire(authority);
     denied(result, 'DNS_FAILED');
@@ -223,13 +264,31 @@ test('UDM-R1-F02-GRANT-010 rejects missing malformed and oversized acquisition p
   const controller = new AbortController();
   const clock = { now: () => new Date(start) };
   const resolver = { resolve: async () => complete() };
-  const create = (network: unknown, port: ResolverPort = resolver, scope: unknown = scopeConfig()) =>
-    createAttemptAuthority(scope, context, controller.signal, clock, network, port);
-  for (const input of [null, {}, { ...networkConfig(), extra: true }, { ...networkConfig(), acquisitionTimeoutMs: '1' }, { ...networkConfig(), acquisitionTimeoutMs: 0 }, { ...networkConfig(), acquisitionTimeoutMs: 1.5 }, { ...networkConfig(), acquisitionTimeoutMs: 30_001 }]) {
+  const create = (
+    network: unknown,
+    port: ResolverPort = resolver,
+    scope: unknown = scopeConfig(),
+  ) => createAttemptAuthority(scope, context, controller.signal, clock, network, port);
+  for (const input of [
+    null,
+    {},
+    { ...networkConfig(), extra: true },
+    { ...networkConfig(), acquisitionTimeoutMs: '1' },
+    { ...networkConfig(), acquisitionTimeoutMs: 0 },
+    { ...networkConfig(), acquisitionTimeoutMs: 1.5 },
+    { ...networkConfig(), acquisitionTimeoutMs: 30_001 },
+  ]) {
     denied(create(input), 'INVALID_ATTEMPT_POLICY');
   }
   denied(create(networkConfig(), null as unknown as ResolverPort), 'INVALID_ATTEMPT_POLICY');
-  denied(create(networkConfig(), { get resolve() { throw new Error('secret'); } }), 'INVALID_ATTEMPT_POLICY');
+  denied(
+    create(networkConfig(), {
+      get resolve() {
+        throw new Error('secret');
+      },
+    }),
+    'INVALID_ATTEMPT_POLICY',
+  );
   denied(create({ ...networkConfig(), deploymentDenyCidrs: ['bad'] }), 'INVALID_ADDRESS_POLICY');
   denied(create(networkConfig(), resolver, {}), 'INVALID_SCOPE');
 });
@@ -345,12 +404,14 @@ test('UDM-R1-F02-GRANT-018 policy rechecked after validating a potentially hosti
   const pending = Promise.withResolvers<unknown>();
   const { authority } = fixture(() => pending.promise);
   const result = acquire(authority);
-  pending.resolve(new Proxy(complete(), {
-    ownKeys(target) {
-      authority.revoke();
-      return Reflect.ownKeys(target);
-    },
-  }));
+  pending.resolve(
+    new Proxy(complete(), {
+      ownKeys(target) {
+        authority.revoke();
+        return Reflect.ownKeys(target);
+      },
+    }),
+  );
   denied(await result, 'POLICY_DENIED');
 });
 
@@ -363,7 +424,9 @@ test('UDM-R1-F02-GRANT-019 successful and rejected resolution both clear the tim
     first.controller.abort();
     expect(first.calls[0]?.signal.aborted).toBe(false);
     denied(consume(first.authority, grant), 'CANCELLED');
-    const second = fixture(async () => { throw new Error('fixture-error'); });
+    const second = fixture(async () => {
+      throw new Error('fixture-error');
+    });
     denied(await acquire(second.authority), 'DNS_FAILED');
     expect(vi.getTimerCount()).toBe(0);
     second.controller.abort();
@@ -382,8 +445,15 @@ test('UDM-R1-F02-GRANT-020 trusted resolver callable is bound once and cannot be
 });
 
 test('UDM-R1-F02-GRANT-021 concurrent acquisitions reserve separate finite slots and consume separate grants', async () => {
-  const { authority, calls } = fixture(async () => complete(), { ...scopeConfig(), maxAttempts: 2 });
-  const [first, second, third] = await Promise.all([acquire(authority), acquire(authority), acquire(authority)]);
+  const { authority, calls } = fixture(async () => complete(), {
+    ...scopeConfig(),
+    maxAttempts: 2,
+  });
+  const [first, second, third] = await Promise.all([
+    acquire(authority),
+    acquire(authority),
+    acquire(authority),
+  ]);
   denied(third, 'ATTEMPT_LIMIT');
   const a = success(first);
   const b = success(second);
