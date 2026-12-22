@@ -31,3 +31,5 @@ Package-owned suites are run by root `npm test` (alias of `npm run test:unit`); 
 | FND-UNIT-014–016 | same | One read, fresh successive readings, input immutability | Implemented; Vitest run pending |
 
 These new local identifiers are not the original regression case identifiers and do not resolve CR-023. Equivalent scratch behavior assertions passed under Node native type stripping, not actual Vitest execution. Record actual test counts, environment, commit and output, and review traceability before promoting any AR verification state. Coverage instrumentation and thresholds remain open.
+
+F01.07 follow-up: user reported npm test pass at `b962b91f5b13cbfa9be89b48b1c887661b177421`; exact suite output/coverage report not supplied, so case-level recorded results remain pending. F01.08 introduces separate non-mutating lint and format checks via `npm run quality:verify` (provisional Biome 2.6.11, genuine lock and run pending). Deliberate negative compiler fixture remains type-checked and format-checked but lint-excluded. No package or architecture checks are replaced.
