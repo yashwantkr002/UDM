@@ -20,7 +20,9 @@
     "build": "turbo run build --cache=local:rw",
     "typecheck": "turbo run typecheck --cache=local:rw",
     "types:verify": "npm run build && tsc --project tests/types/tsconfig.json && node scripts/verify-compiled-exports.mjs",
-    "architecture:verify": "npm run build && node scripts/verify-architecture.mjs"
+    "architecture:verify": "npm run build && node scripts/verify-architecture.mjs",
+    "test": "npm run test:unit",
+    "test:unit": "npm run build && vitest run --config vitest.config.mts"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

@@ -17,3 +17,17 @@ Map all rules to stable VER-AR-NNN identifiers in TRACEABILITY-MATRIX.csv; durin
 
 ## Proposed tooling and gates
 Use compatible pinned TypeScript test runner/toolchain, contract schema validator, real service integration fixtures, Playwright for supported web/browser automation, native test tools chosen per adapter, real FFmpeg/ffprobe for media acceptance, dependency and secret scanning, CI artifacts. Tool versions and coverage thresholds are to be confirmed against the locked source and toolchain during F01; no measured coverage currently. Coverage is supplementary: required transition, authorization deny and data-loss cases matter more than a percentage alone.
+
+## F01.07 foundation unit tests (initial implementation)
+
+Package-owned suites are run by root `npm test` (alias of `npm run test:unit`); the shared config selects package test files and runs uncached isolated Node tests after the workspace build. Test modules exercise compiled public interfaces without direct internal imports. No real network, host clock or user data. Separate `types:verify` and `architecture:verify` gates remain mandatory.
+
+| Foundation case IDs | Suite | Behavior | State |
+|---|---|---|---|
+| FND-UNIT-001–002 | packages/contracts/test/result.test.mts | Discriminated success/failure shapes | Implemented; Vitest run pending |
+| FND-UNIT-003–007 | same | Preserve zero, false, empty string, null, undefined | Implemented; Vitest run pending |
+| FND-UNIT-008–009 | same | Preserve payload and error identity | Implemented; Vitest run pending |
+| FND-UNIT-010–013 | packages/core/test/clock.test.mts | Fixed UTC, offset, epoch and invalid reading | Implemented; Vitest run pending |
+| FND-UNIT-014–016 | same | One read, fresh successive readings, input immutability | Implemented; Vitest run pending |
+
+These new local identifiers are not the original regression case identifiers and do not resolve CR-023. Equivalent scratch behavior assertions passed under Node native type stripping, not actual Vitest execution. Record actual test counts, environment, commit and output, and review traceability before promoting any AR verification state. Coverage instrumentation and thresholds remain open.
