@@ -1,5 +1,5 @@
--- CreateSchema
-CREATE SCHEMA IF NOT EXISTS "public";
+-- The operator provisions public and grants schema-local CREATE/USAGE.
+-- The migrator does not have database-level CREATE privilege.
 
 -- CreateTable
 CREATE TABLE "owners" (
