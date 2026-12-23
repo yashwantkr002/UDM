@@ -1,3 +1,6 @@
+import { createBrowserSaveAdapter } from './platform.js';
+
+const saveAdapter = createBrowserSaveAdapter(document);
 const $ = (id) => document.getElementById(id);
 const make = (tag, text, className) => {
   const element = document.createElement(tag);
@@ -139,7 +142,7 @@ function render() {
       );
     if (job.asset) {
       const save = make('a', 'Save file ↓', 'action');
-      save.href = `/preview-api/assets/${job.id}`;
+      saveAdapter.configureLink(save, job.id);
       actions.append(
         save,
         action(

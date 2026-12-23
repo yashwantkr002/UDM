@@ -159,7 +159,10 @@ for (const [name, exports] of [
     ],
   ],
   ['media-processor', ['remuxTs']],
-  ['download-engine', ['describeMedia', 'downloadVerified', 'hash', 'readRangedMedia']],
+  [
+    'download-engine',
+    ['describeMedia', 'downloadRangedTo', 'downloadVerified', 'hash', 'readRangedMedia'],
+  ],
 ]) {
   const entry = await import(`@udm/${name}`);
   assert.deepEqual(Object.keys(entry), exports);

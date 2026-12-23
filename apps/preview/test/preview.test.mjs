@@ -72,6 +72,9 @@ test('loopback HTTP UI and one-time session; host, origin and credentials checke
     const page = await call('/');
     assert.equal(page.status, 200);
     assert.match(await page.text(), /Download media/);
+    const adapter = await call('/platform.js');
+    assert.equal(adapter.status, 200);
+    assert.match(await adapter.text(), /createBrowserSaveAdapter/);
     assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/);
     assert.equal((await call('/preview-api/jobs')).status, 401);
     assert.equal((await call('/preview-api/pair', 'POST', { code: 'wrong' })).status, 401);

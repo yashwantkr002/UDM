@@ -38,3 +38,7 @@ The original conversation contains individual illustrative interfaces, diagrams 
 
 ## Change control
 Use one version-controlled docs/MASTER-TRACKER.md. Keep IDs stable. Add a dated ADR for material changes; link impacted rules and migration/compatibility implications. Never mark implementation or verification complete without a commit and evidence. Use the CSV for per-rule tracking; proposed verification IDs are intentionally separate from original test identifiers.
+
+For the disk-backed durable transfer candidate, interrupted-range retry, verified
+file streaming, and explicit operator live-source qualification, see
+[Disk transfer and client boundary](docs/foundation/DISK-TRANSFER-CANDIDATE.md).

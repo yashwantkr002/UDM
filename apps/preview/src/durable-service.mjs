@@ -70,15 +70,16 @@ export async function createDurableService({
           ? { ok: true, candidate: extraction.value }
           : { ok: false, error: extraction.error.code };
       } else if (work.kind === 'download' && work.stage === 'downloading') {
-        const download = await media.download(work.selection, operation, controller.signal);
-        if (!download.ok) result = { ok: false, error: download.error.code };
-        else if (controller.signal.aborted) result = { ok: false, error: 'CANCELLED' };
-        else {
-          await spool.write(work.artifact, download.value);
-          result = { ok: true };
-        }
+        const download = await spool.writeChunks(work.artifact, async (append) => {
+          if (media.downloadTo)
+            return media.downloadTo(work.selection, operation, controller.signal, append);
+          const legacy = await media.download(work.selection, operation, controller.signal);
+          if (legacy.ok && !controller.signal.aborted) await append(legacy.value, 0);
+          return controller.signal.aborted ? { ok: false, error: { code: 'CANCELLED' } } : legacy;
+        });
+        result = download.ok ? { ok: true } : { ok: false, error: download.error.code };
       } else {
-        if (work.kind === 'download') await spool.read(work.artifact);
+        if (work.kind === 'download') await spool.verify(work.artifact);
         result = { ok: true };
       }
       if (controller.signal.aborted) result = { ok: false, error: 'CANCELLED' };
@@ -141,11 +142,20 @@ export async function createDurableService({
     }),
     asset: translate(async (id) => {
       const first = await db.asset(id);
-      const buffer = await spool.read(first);
-      const current = await db.asset(id);
-      if (first.id !== current.id || first.digest !== current.digest)
-        throw new LocalDatabaseError('NOT_FOUND', 404);
-      return { buffer, digest: first.digest };
+      const asset = await spool.openVerified(first);
+      try {
+        const current = await db.asset(id);
+        if (
+          first.id !== current.id ||
+          first.digest !== current.digest ||
+          first.bytes !== current.bytes
+        )
+          throw new LocalDatabaseError('NOT_FOUND', 404);
+        return asset;
+      } catch (e) {
+        await asset.close();
+        throw e;
+      }
     }),
     remove: translate(db.remove),
     stop() {

@@ -33,6 +33,7 @@
     "format:write": "biome format --write .",
     "quality:verify": "npm run lint && npm run format:check",
     "preview": "npm run build && npm run start --workspace @udm/preview",
+    "source:qualify": "npm run build && node scripts/qualify-source.mjs",
     "preview:test": "npm run test --workspace @udm/preview",
     "local:migrate": "npm run migrate --workspace @udm/database",
     "local:durable": "npm run build && npm run durable --workspace @udm/preview",

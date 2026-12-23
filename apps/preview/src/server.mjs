@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { pipeline } from 'node:stream/promises';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createJobService, PreviewError } from './jobs.mjs';
@@ -11,6 +12,7 @@ const html = new Map(
   [
     ['/', ['text/html; charset=utf-8', 'index.html']],
     ['/app.js', ['text/javascript; charset=utf-8', 'app.js']],
+    ['/platform.js', ['text/javascript; charset=utf-8', 'platform.js']],
     ['/styles.css', ['text/css; charset=utf-8', 'styles.css']],
   ].map(([url, [mime, file]]) => [
     url,
@@ -154,49 +156,57 @@ export function createPreviewServer(media, service = createJobService(media)) {
         }
         const asset = /^\/preview-api\/assets\/([0-9a-f-]{36})$/.exec(path);
         if (asset && (method === 'GET' || method === 'HEAD')) {
-          const { buffer, digest: sha } = await service.asset(asset[1]);
-          const etag = `"sha256-${sha}"`;
-          const total = buffer.length;
-          let start = 0,
-            end = total - 1,
-            status = 200;
-          const range = req.headers.range;
-          if (
-            method === 'GET' &&
-            range !== undefined &&
-            (!req.headers['if-range'] || req.headers['if-range'] === etag)
-          ) {
-            const match = /^bytes=([0-9]{0,10})-([0-9]{0,10})$/.exec(range);
-            if (match && (match[1] || match[2])) {
-              if (!match[1]) start = Math.max(0, total - Number(match[2]));
-              else {
-                start = Number(match[1]);
-                if (match[2]) end = Math.min(end, Number(match[2]));
+          const payload = await service.asset(asset[1]);
+          try {
+            const { buffer, digest: sha } = payload;
+            const etag = `"sha256-${sha}"`;
+            const total = buffer?.length ?? payload.bytes;
+            let start = 0,
+              end = total - 1,
+              status = 200;
+            const range = req.headers.range;
+            if (
+              method === 'GET' &&
+              range !== undefined &&
+              (!req.headers['if-range'] || req.headers['if-range'] === etag)
+            ) {
+              const match = /^bytes=([0-9]{0,10})-([0-9]{0,10})$/.exec(range);
+              if (match && (match[1] || match[2])) {
+                if (!match[1]) start = Math.max(0, total - Number(match[2]));
+                else {
+                  start = Number(match[1]);
+                  if (match[2]) end = Math.min(end, Number(match[2]));
+                }
               }
+              if (!match || (!match[1] && !match[2]) || start >= total || end < start) {
+                res.writeHead(416, {
+                  ...sharedHeaders,
+                  'Accept-Ranges': 'bytes',
+                  'Content-Range': `bytes */${total}`,
+                  ETag: etag,
+                  'Content-Length': 0,
+                });
+                return res.end();
+              }
+              status = 206;
             }
-            if (!match || (!match[1] && !match[2]) || start >= total || end < start) {
-              res.writeHead(416, {
-                ...sharedHeaders,
-                'Accept-Ranges': 'bytes',
-                'Content-Range': `bytes */${total}`,
-                ETag: etag,
-                'Content-Length': 0,
-              });
-              return res.end();
-            }
-            status = 206;
+            res.writeHead(status, {
+              ...sharedHeaders,
+              'Content-Type': 'application/octet-stream',
+              'Content-Length': end - start + 1,
+              'Content-Disposition': `attachment; filename="udm-${asset[1]}.mp4"`,
+              'X-UDM-SHA256': sha,
+              'Accept-Ranges': 'bytes',
+              ETag: etag,
+              ...(status === 206 ? { 'Content-Range': `bytes ${start}-${end}/${total}` } : {}),
+            });
+            if (method === 'HEAD') return res.end();
+            if (buffer) return res.end(buffer.subarray(start, end + 1));
+            await pipeline(payload.stream(start, end), res);
+            return;
+          } finally {
+            await payload.close?.();
           }
-          res.writeHead(status, {
-            ...sharedHeaders,
-            'Content-Type': 'application/octet-stream',
-            'Content-Length': end - start + 1,
-            'Content-Disposition': `attachment; filename="udm-${asset[1]}.mp4"`,
-            'X-UDM-SHA256': sha,
-            'Accept-Ranges': 'bytes',
-            ETag: etag,
-            ...(status === 206 ? { 'Content-Range': `bytes ${start}-${end}/${total}` } : {}),
-          });
-          return res.end(method === 'HEAD' ? undefined : buffer.subarray(start, end + 1));
         }
         if (asset && method === 'DELETE') {
           await json(req, []);

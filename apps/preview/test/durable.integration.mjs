@@ -35,6 +35,8 @@ test('real PostgreSQL + BullMQ: durable replay, guarded handoff, download, proce
   free.writeUInt32BE(free.length);
   free.write('free', 4);
   const siteBytes = Buffer.concat([Buffer.from(variants[0].base64, 'base64'), free]);
+  let interrupt = false;
+  const intervals = [];
   const config = {
     connectionString: process.env.UDM_DATABASE_URL,
     redisUrl: process.env.UDM_REDIS_URL,
@@ -56,6 +58,11 @@ test('real PostgreSQL + BullMQ: durable replay, guarded handoff, download, proce
             },
             async readRange(url, _operation, _signal, range) {
               assert.equal(url, siteAsset);
+              intervals.push(range.start);
+              if (interrupt && range.start === 4194304) {
+                interrupt = false;
+                return err({ code: 'NETWORK_FAILED' });
+              }
               const end = Math.min(range.end, siteBytes.length - 1);
               return ok({
                 status: 206,
@@ -194,6 +201,8 @@ test('real PostgreSQL + BullMQ: durable replay, guarded handoff, download, proce
     assert.equal(siteInspection.status, 'completed');
     assert.equal(siteInspection.inspection.route, 'site');
     assert.ok(siteInspection.inspection.options[0].bytes > 8388608);
+    intervals.length = 0;
+    interrupt = true;
     const siteDownload = await call('/downloads', 'POST', {
       inspectionId: siteInspection.id,
       optionId: siteInspection.inspection.options[0].id,
@@ -201,6 +210,7 @@ test('real PostgreSQL + BullMQ: durable replay, guarded handoff, download, proce
     assert.equal(siteDownload.status, 202);
     const siteJob = await siteDownload.json();
     assert.equal((await until(() => get(siteJob.id))).status, 'completed');
+    assert.deepEqual(intervals, [0, 4194304, 4194304, 8388608]);
     downloadIds.push(siteJob.id);
     await stop();
     call = await start();

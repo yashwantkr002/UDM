@@ -13,8 +13,14 @@ import {
   MAX_MEDIA_BYTES,
 } from '@udm/media-engine';
 import { remuxTs } from '@udm/media-processor';
-import { hash, describeMedia, downloadVerified, readRangedMedia } from '@udm/download-engine';
-import { createBoundedMediaReader } from '@udm/network-engine';
+import {
+  hash,
+  describeMedia,
+  downloadVerified,
+  readRangedMedia,
+  downloadRangedTo,
+} from '@udm/download-engine';
+import { createBoundedMediaReader, BOUNDED_MEDIA_BYTES } from '@udm/network-engine';
 
 export const DEMO_URL = 'https://demo.udm.example/watch/sample';
 const demoOrigin = 'https://demo.udm.example';
@@ -356,6 +362,13 @@ export function createMediaService(
   const demoBytes = (source) =>
     demo.has(source) ? ok(demo.get(source).buffer) : failure('UNSUPPORTED_SOURCE');
 
+  const download = (selection, operation, signal) =>
+    downloadVerified(selection, operation, signal, (source, kind, context, cancellation) => {
+      if (kind === 'demo') return demoBytes(source);
+      if (!(kind === 'site' ? siteMedia : directUrls).has(source)) return failure('POLICY_DENIED');
+      return (streamPolicies.has(source) ? streamRead : read)(source, context, cancellation);
+    });
+
   return Object.freeze({
     async inspect(input, operation, signal) {
       return router.dispatch(input, {
@@ -471,18 +484,31 @@ export function createMediaService(
         },
       });
     },
-    download(selection, operation, signal) {
-      return downloadVerified(
-        selection,
-        operation,
-        signal,
-        (source, kind, context, cancellation) => {
-          if (kind === 'demo') return demoBytes(source);
-          if (!(kind === 'site' ? siteMedia : directUrls).has(source))
-            return failure('POLICY_DENIED');
-          return (streamPolicies.has(source) ? streamRead : read)(source, context, cancellation);
-        },
-      );
+    download,
+    async downloadTo(selection, operation, signal, append) {
+      if (
+        selection.bytes > BOUNDED_MEDIA_BYTES &&
+        ['site', 'direct'].includes(selection.kind) &&
+        !streamPolicies.has(selection.source)
+      ) {
+        if (
+          !(selection.kind === 'site' ? siteMedia : directUrls).has(selection.source) ||
+          !reader?.readRange
+        )
+          return failure('POLICY_DENIED');
+        return downloadRangedTo(
+          selection,
+          operation,
+          signal,
+          (range) => reader.readRange(selection.source, operation, signal, range),
+          append,
+        );
+      }
+      const result = await download(selection, operation, signal);
+      if (!result.ok) return result;
+      if (signal.aborted) return failure('CANCELLED');
+      await append(result.value, 0);
+      return ok(undefined);
     },
   });
 }

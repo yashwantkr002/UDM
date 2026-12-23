@@ -20,17 +20,20 @@ export function describeMedia(source, kind, bytes) {
 
 /** Reads only the already selected exact resource via the injected scoped reader.
  * A verified source is immutable for this bounded local slice. */
-export async function downloadVerified(selection, operation, signal, read) {
-  if (signal.aborted) return extractionFailure('CANCELLED');
-  if (
+function validSelection(selection) {
+  return !(
     !['demo', 'direct', 'site'].includes(selection.kind) ||
     typeof selection.source !== 'string' ||
     !Number.isSafeInteger(selection.bytes) ||
     selection.bytes < 1 ||
     selection.bytes > MAX_MEDIA_BYTES ||
     !/^[a-f0-9]{64}$/.test(selection.digest)
-  )
-    return extractionFailure('POLICY_DENIED');
+  );
+}
+
+export async function downloadVerified(selection, operation, signal, read) {
+  if (signal.aborted) return extractionFailure('CANCELLED');
+  if (!validSelection(selection)) return extractionFailure('POLICY_DENIED');
   const result = await read(selection.source, selection.kind, operation, signal);
   if (signal.aborted) return extractionFailure('CANCELLED');
   if (!result.ok) return result;
@@ -82,4 +85,56 @@ export async function readRangedMedia(read, signal) {
     start = range.end + 1;
   }
   return output && probeMp4(output) ? ok(output) : extractionFailure('UNSUPPORTED_SOURCE');
+}
+
+/** Bounded range transfer into an exclusive attempt-owned sink. Only the failed
+ * interval is retried, using fresh network grants and the established validator.
+ * No checkpoint is adopted by a different worker or lease. */
+export async function downloadRangedTo(selection, operation, signal, read, append) {
+  if (!validSelection(selection) || selection.kind === 'demo')
+    return extractionFailure('POLICY_DENIED');
+  const chunk = 4_194_304;
+  const checksum = createHash('sha256');
+  const deadline = Date.parse(operation.deadlineAt);
+  if (!Number.isFinite(deadline)) return extractionFailure('POLICY_DENIED');
+  const stopped = () => signal.aborted || Date.now() >= deadline;
+  const stop = () => extractionFailure(signal.aborted ? 'CANCELLED' : 'DEADLINE_EXCEEDED');
+  let etag;
+  for (let start = 0; start < selection.bytes; ) {
+    if (stopped()) return stop();
+    const end = Math.min(start + chunk - 1, selection.bytes - 1);
+    const request = { start, end, ...(etag ? { etag } : {}) };
+    let result = await read(request);
+    // Only a transport interruption, never a policy/validator/size failure.
+    // At most one retry per interval; no retry after cancellation/deadline.
+    if (!result.ok && result.error.code === 'NETWORK_FAILED' && !stopped())
+      result = await read(request);
+    if (stopped()) return stop();
+    if (!result.ok) return result;
+    const { status, body, contentType, range } = result.value;
+    if (
+      status !== 206 ||
+      contentType?.split(';')[0]?.trim().toLowerCase() !== 'video/mp4' ||
+      !range ||
+      range.total !== selection.bytes ||
+      range.start !== start ||
+      range.end !== end ||
+      !(body instanceof Uint8Array) ||
+      body.length !== end - start + 1 ||
+      !/^"[\x21\x23-\x7e]{1,128}"$/.test(range.etag) ||
+      (etag !== undefined && etag !== range.etag)
+    )
+      return extractionFailure('POLICY_DENIED');
+    etag = range.etag;
+    checksum.update(body);
+    await append(body, start);
+    start = end + 1;
+  }
+  if (stopped()) return stop();
+  if (checksum.digest('hex') !== selection.digest)
+    return {
+      ok: false,
+      error: { code: 'SOURCE_CHANGED', message: 'Source bytes changed.', retryable: false },
+    };
+  return ok(undefined);
 }

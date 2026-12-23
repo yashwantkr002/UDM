@@ -109,7 +109,8 @@ export function checkSourceImports(root, modules) {
         (builtin === 'crypto' ||
           (builtin === 'fs' && /\/(media|server|spool)\.mjs$/.test(from)) ||
           (['fs/promises', 'path'].includes(builtin) && from === 'apps/preview/src/spool.mjs') ||
-          (builtin === 'http' && from === 'apps/preview/src/server.mjs'));
+          (['http', 'stream/promises'].includes(builtin) &&
+            from === 'apps/preview/src/server.mjs'));
 
       const databaseAllowed =
         owner === 'database' &&
