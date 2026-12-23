@@ -76,7 +76,11 @@ await assert.rejects(import('@udm/network-engine/dist/operation-scope.js'), {
   code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
 });
 const networkExports = await import('@udm/network-engine');
-assert.deepEqual(Object.keys(networkExports), ['createAddressPolicy']);
+assert.deepEqual(Object.keys(networkExports), [
+  'BOUNDED_MEDIA_BYTES',
+  'createAddressPolicy',
+  'createBoundedMediaReader',
+]);
 console.log('PASS: operation-scope creation and handles excluded from public package root');
 
 await assert.rejects(import('@udm/network-engine/dist/attempt-authority.js'), {
@@ -84,7 +88,13 @@ await assert.rejects(import('@udm/network-engine/dist/attempt-authority.js'), {
 });
 console.log('PASS: resolver port, attempt authority and grant handles remain engine-private');
 
-for (const name of ['dns-wire', 'dns-resolver', 'http-exchange', 'http-transport']) {
+for (const name of [
+  'dns-wire',
+  'dns-resolver',
+  'http-exchange',
+  'http-transport',
+  'bounded-media-reader',
+]) {
   await assert.rejects(import(`@udm/network-engine/dist/${name}.js`), {
     code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
   });

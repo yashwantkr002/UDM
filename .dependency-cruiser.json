@@ -4,7 +4,7 @@
       "name": "no-circular",
       "severity": "error",
       "from": {
-        "path": "^packages/(contracts|core|extractor-sdk|extractors|network-engine)/src/"
+        "path": "^(packages/(contracts|core|extractor-sdk|extractors|network-engine)|apps/preview)/src/"
       },
       "to": {
         "circular": true
@@ -14,7 +14,7 @@
       "name": "no-unresolved",
       "severity": "error",
       "from": {
-        "path": "^packages/(contracts|core|extractor-sdk|extractors|network-engine)/src/"
+        "path": "^(packages/(contracts|core|extractor-sdk|extractors|network-engine)|apps/preview)/src/"
       },
       "to": {
         "couldNotResolve": true

@@ -9,7 +9,8 @@ export const workspaceNames = [
   'network-engine',
 ];
 const sourceOwner = (path) =>
-  /^packages\/(contracts|core|extractor-sdk|extractors|network-engine)\/src\//.exec(path)?.[1];
+  /^packages\/(contracts|core|extractor-sdk|extractors|network-engine)\/src\//.exec(path)?.[1] ??
+  (/^apps\/preview\/src\//.test(path) ? 'preview' : undefined);
 
 export function graphPath(root, path) {
   if (typeof path !== 'string') return '';
@@ -49,7 +50,10 @@ export function checkSourceImports(root, modules) {
 
       const publicCore =
         !site &&
-        (owner === 'network-engine' || owner === 'extractor-sdk' || owner === 'extractors') &&
+        (owner === 'network-engine' ||
+          owner === 'extractor-sdk' ||
+          owner === 'extractors' ||
+          owner === 'preview') &&
         specifier === '@udm/core' &&
         /^packages\/core\/dist\/index\.(?:js|d\.ts)$/.test(target);
       const publicSdk =
@@ -72,6 +76,20 @@ export function checkSourceImports(root, modules) {
         (target === 'net' || target === 'node:net') &&
         dependency.dependencyTypes?.includes('core');
 
+      const previewPublic =
+        owner === 'preview' &&
+        ((specifier === '@udm/extractors' &&
+          /^packages\/extractors\/dist\/index\.(?:js|d\.ts)$/.test(target)) ||
+          (specifier === '@udm/network-engine' &&
+            /^packages\/network-engine\/dist\/index\.(?:js|d\.ts)$/.test(target)));
+      const previewBuiltin =
+        owner === 'preview' &&
+        dependency.dependencyTypes?.includes('core') &&
+        target.replace(/^node:/, '') === builtin &&
+        (builtin === 'crypto' ||
+          (builtin === 'fs' && /\/(media|server)\.mjs$/.test(from)) ||
+          (builtin === 'http' && from === 'apps/preview/src/server.mjs'));
+
       if (
         dependency.couldNotResolve ||
         (!ownSource &&
@@ -79,7 +97,9 @@ export function checkSourceImports(root, modules) {
           !publicCore &&
           !publicSdk &&
           !addressSyntax &&
-          !adapterAllowed)
+          !adapterAllowed &&
+          !previewPublic &&
+          !previewBuiltin)
       ) {
         violations.push({
           rule: 'public-entrypoint-only',

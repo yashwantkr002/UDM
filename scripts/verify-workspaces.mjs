@@ -8,6 +8,7 @@ const readJson = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'));
 const rootManifest = readJson('package.json');
 const lock = readJson('package-lock.json');
 const workspaces = [
+  { name: '@udm/preview', path: 'apps/preview' },
   { name: '@udm/contracts', path: 'packages/contracts' },
   { name: '@udm/core', path: 'packages/core' },
   { name: '@udm/extractor-sdk', path: 'packages/extractor-sdk' },

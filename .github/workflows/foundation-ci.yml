@@ -101,6 +101,9 @@ jobs:
       - name: Package-owned unit tests
         run: npm test
 
+      - name: End-to-end local preview HTTP and media tests
+        run: npm run preview:test
+
       - name: Exercise coverage gate controls
         run: npm run coverage:controls
 

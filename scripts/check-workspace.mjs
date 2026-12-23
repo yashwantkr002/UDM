@@ -6,6 +6,15 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const manifest = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8'));
 const expected = {
+  '@udm/preview': {
+    directory: 'apps/preview',
+    dependencies: {
+      '@udm/contracts': '0.0.0',
+      '@udm/core': '0.0.0',
+      '@udm/extractors': '0.0.0',
+      '@udm/network-engine': '0.0.0',
+    },
+  },
   '@udm/contracts': { directory: 'packages/contracts', dependencies: {} },
   '@udm/core': { directory: 'packages/core', dependencies: { '@udm/contracts': '0.0.0' } },
   '@udm/extractor-sdk': {

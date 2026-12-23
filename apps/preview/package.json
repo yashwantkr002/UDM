@@ -1,0 +1,17 @@
+{
+  "name": "@udm/preview",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "workspace:check": "node ../../scripts/check-workspace.mjs",
+    "start": "node src/start.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@udm/contracts": "0.0.0",
+    "@udm/core": "0.0.0",
+    "@udm/extractors": "0.0.0",
+    "@udm/network-engine": "0.0.0"
+  }
+}
