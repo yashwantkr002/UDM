@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const MAX = 8388608;
+const MAX = 33554432;
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 export async function createSpool(directory) {

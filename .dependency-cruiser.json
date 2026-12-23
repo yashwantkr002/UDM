@@ -4,7 +4,7 @@
       "name": "no-circular",
       "severity": "error",
       "from": {
-        "path": "^(packages/(contracts|core|extractor-sdk|extractors|network-engine|database|queue|browser-engine|media-engine|download-engine)|apps/preview)/src/"
+        "path": "^(packages/(contracts|core|extractor-sdk|extractors|network-engine|database|queue|browser-engine|media-engine|media-processor|download-engine)|apps/preview)/src/"
       },
       "to": {
         "circular": true
@@ -14,7 +14,7 @@
       "name": "no-unresolved",
       "severity": "error",
       "from": {
-        "path": "^(packages/(contracts|core|extractor-sdk|extractors|network-engine|database|queue|browser-engine|media-engine|download-engine)|apps/preview)/src/"
+        "path": "^(packages/(contracts|core|extractor-sdk|extractors|network-engine|database|queue|browser-engine|media-engine|media-processor|download-engine)|apps/preview)/src/"
       },
       "to": {
         "couldNotResolve": true

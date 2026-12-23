@@ -40,7 +40,11 @@ test('bounded reader only admits exact HTTPS resources and valid trusted resolve
     createBoundedMediaReader({ ...config, approvedUrls: Array(65).fill(url) }).ok,
     false,
   );
-  const read = get(createBoundedMediaReader(config)).read;
+  const { read, readRange } = get(createBoundedMediaReader(config));
+  assert.equal(
+    (await readRange(url, context(), new AbortController().signal, { start: -1, end: 1 })).ok,
+    false,
+  );
   assert.equal(
     (await read(`${url}&different`, context(), new AbortController().signal)).error.code,
     'POLICY_DENIED',

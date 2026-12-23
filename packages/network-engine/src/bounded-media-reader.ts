@@ -8,6 +8,12 @@ import { deny, type NetworkPolicyFailure } from './network-failure.js';
 
 export const BOUNDED_MEDIA_BYTES = 8_388_608;
 
+interface ByteRange {
+  readonly start: number;
+  readonly end: number;
+  readonly etag?: string;
+}
+
 interface ReaderConfig {
   readonly approvedUrls: readonly string[];
   readonly dnsAddress: string;
@@ -19,8 +25,21 @@ interface BoundedMediaResponse {
   readonly status: number;
   readonly contentType?: string;
   readonly body: Uint8Array;
+  readonly range?: {
+    readonly start: number;
+    readonly end: number;
+    readonly total: number;
+    readonly etag: string;
+  };
 }
 interface BoundedMediaReader {
+  readRange(
+    url: string,
+    operation: OperationContext,
+    cancellation: unknown,
+    range: ByteRange,
+    guard?: RouteGuard,
+  ): Promise<Result<BoundedMediaResponse, NetworkPolicyFailure>>;
   read(
     url: string,
     operation: OperationContext,
@@ -63,6 +82,7 @@ export function createBoundedMediaReader(
     operation: OperationContext,
     cancellation: unknown,
     guard?: RouteGuard,
+    range?: ByteRange,
   ): Promise<Result<BoundedMediaResponse, NetworkPolicyFailure>> {
     if (!(cancellation instanceof AbortSignal)) return deny('INVALID_SCOPE');
     if (!resources.has(url)) return deny('POLICY_DENIED');
@@ -90,10 +110,24 @@ export function createBoundedMediaReader(
         guard,
       );
       if (!transport.ok) return transport;
-      return await transport.value.request({ method: 'GET', requestUrl: url });
+      return range
+        ? await transport.value.requestRange({ method: 'GET', requestUrl: url }, range)
+        : await transport.value.request({ method: 'GET', requestUrl: url });
     } finally {
       authority.value.revoke();
     }
   }
-  return ok(Object.freeze({ read }));
+  return ok(
+    Object.freeze({
+      read: (url: string, operation: OperationContext, cancellation: unknown, guard?: RouteGuard) =>
+        read(url, operation, cancellation, guard),
+      readRange: (
+        url: string,
+        operation: OperationContext,
+        cancellation: unknown,
+        range: ByteRange,
+        guard?: RouteGuard,
+      ) => read(url, operation, cancellation, guard, range),
+    }),
+  );
 }

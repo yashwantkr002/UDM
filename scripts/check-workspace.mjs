@@ -14,6 +14,7 @@ const expected = {
       '@udm/database': '0.0.0',
       '@udm/browser-engine': '0.0.0',
       '@udm/media-engine': '0.0.0',
+      '@udm/media-processor': '0.0.0',
       '@udm/download-engine': '0.0.0',
       '@udm/queue': '0.0.0',
       '@udm/extractors': '0.0.0',
@@ -25,6 +26,10 @@ const expected = {
     dependencies: { '@udm/contracts': '0.0.0', '@udm/core': '0.0.0' },
   },
   '@udm/media-engine': { directory: 'packages/media-engine', dependencies: {} },
+  '@udm/media-processor': {
+    directory: 'packages/media-processor',
+    dependencies: { '@udm/contracts': '0.0.0', '@udm/core': '0.0.0', '@udm/media-engine': '0.0.0' },
+  },
   '@udm/download-engine': {
     directory: 'packages/download-engine',
     dependencies: { '@udm/contracts': '0.0.0', '@udm/core': '0.0.0', '@udm/media-engine': '0.0.0' },

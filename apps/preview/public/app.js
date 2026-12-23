@@ -18,7 +18,7 @@ const messages = {
   SOURCE_CHANGED: 'The media changed since inspection. Inspect it again.',
   SELECTION_EXPIRED: 'Selection expired. Inspect the source again.',
   STORAGE_LIMIT: 'Remove an existing server file and try again.',
-  RESPONSE_LIMIT: 'The media exceeds the 8 MiB preview limit.',
+  RESPONSE_LIMIT: 'The media exceeds the 32 MiB media limit or 8 MiB per response.',
   DNS_FAILED: 'The approved DNS resolver could not resolve the source.',
   DEADLINE_EXCEEDED: 'The operation timed out.',
   POLICY_DENIED: 'The source was denied by destination policy.',

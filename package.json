@@ -40,6 +40,7 @@
     "durable:integration": "node --test apps/preview/test/durable.integration.mjs",
     "local:start": "node scripts/start-local.mjs",
     "local:test": "node --test tests/local/start.test.mjs",
+    "processor:integration": "node --test apps/preview/test/ffmpeg.integration.mjs",
     "browser:integration": "node --test apps/preview/test/browser.integration.mjs"
   },
   "devDependencies": {

@@ -17,7 +17,7 @@ No Docker is required or launched. For persistent jobs and verified local files,
 
 ## Integrated media pipeline candidate
 
-The [media pipeline guide](docs/foundation/MEDIA-PIPELINE-CANDIDATE.md) documents the optional browser-assisted owned sample, two dedicated operator-authorized real-site API adapters, verified format inspection, and bounded download pipeline. Existing Docker-free local startup is unchanged.
+The [media pipeline guide](docs/foundation/MEDIA-PIPELINE-CANDIDATE.md) documents the optional browser-assisted owned sample, two dedicated operator-authorized real-site API adapters, verified format inspection, and bounded download pipeline. Existing Docker-free local startup is unchanged. The [extended transfer and processing candidate](docs/foundation/MEDIA-TRANSFER-CANDIDATE.md) adds bounded ranges, authenticated resume of completed assets, explicit HLS/DASH VOD and optional local FFmpeg remux.
 
 ## Start here
 

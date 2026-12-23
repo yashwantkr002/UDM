@@ -3,8 +3,17 @@ import { ok, err } from '@udm/contracts';
 import { analyzeUrl, createMediaRouter, ExtractionScope, extractionFailure } from '@udm/core';
 import { createExtractorRegistry, nasaRegistration, archiveRegistration } from '@udm/extractors';
 import { createOwnedBrowser, DYNAMIC_DEMO_URL } from '@udm/browser-engine';
-import { probeMp4, normalizeFormats } from '@udm/media-engine';
-import { hash, describeMedia, downloadVerified } from '@udm/download-engine';
+import {
+  probeMp4,
+  normalizeFormats,
+  parseHlsVod,
+  parseDashVod,
+  isMpegTs,
+  isDashPart,
+  MAX_MEDIA_BYTES,
+} from '@udm/media-engine';
+import { remuxTs } from '@udm/media-processor';
+import { hash, describeMedia, downloadVerified, readRangedMedia } from '@udm/download-engine';
 import { createBoundedMediaReader } from '@udm/network-engine';
 
 export const DEMO_URL = 'https://demo.udm.example/watch/sample';
@@ -173,7 +182,16 @@ function sitePolicy(sites) {
 // The second argument is trusted composition injection for controlled tests;
 // operator env and user requests cannot select an adapter.
 export function createMediaService(
-  { urls = [], sites = [], browserExecutable, dnsAddress, dnsPort = 53, denyCidrs = [] } = {},
+  {
+    urls = [],
+    sites = [],
+    streams = [],
+    browserExecutable,
+    ffmpegExecutable,
+    dnsAddress,
+    dnsPort = 53,
+    denyCidrs = [],
+  } = {},
   adapters = {},
 ) {
   const byOrigin = new Map();
@@ -185,9 +203,39 @@ export function createMediaService(
     byOrigin.set(parsed.origin, list);
     directUrls.add(url);
   }
+  const streamPolicies = new Map();
+  if (!Array.isArray(streams) || streams.length > 8) throw new Error('Invalid stream policy');
+  for (const entry of streams) {
+    if (
+      !entry ||
+      Object.keys(entry).sort().join(',') !== 'parts,type,url' ||
+      !['hls', 'dash'].includes(entry.type) ||
+      !Array.isArray(entry.parts) ||
+      !entry.parts.length ||
+      entry.parts.length > 17 ||
+      directUrls.has(entry.url)
+    )
+      throw new Error('Invalid stream policy');
+    const parsed = exactHttps(entry.url);
+    if (!parsed.pathname.toLowerCase().endsWith(entry.type === 'hls' ? '.m3u8' : '.mpd'))
+      throw new Error('Invalid manifest type');
+    const parts = new Set();
+    for (const part of entry.parts) {
+      exactHttps(part);
+      if (part === entry.url || /\.(?:m3u8|mpd)$/i.test(new URL(part).pathname))
+        throw new Error('Invalid stream part');
+      parts.add(part);
+    }
+    streamPolicies.set(entry.url, { type: entry.type, parts });
+    const list = byOrigin.get(parsed.origin) ?? [];
+    list.push(entry.url);
+    byOrigin.set(parsed.origin, list);
+    directUrls.add(entry.url);
+  }
   const policies = sitePolicy(sites);
   const siteMedia = new Set();
-  const approved = new Set(urls);
+  const approved = new Set(directUrls);
+  for (const policy of streamPolicies.values()) for (const part of policy.parts) approved.add(part);
   for (const policy of policies.values()) {
     approved.add(policy.metadataUrl);
     for (const url of policy.mediaUrls) {
@@ -227,7 +275,14 @@ export function createMediaService(
   const read = async (url, context, signal, guard) => {
     if (!reader) return failure('UNSUPPORTED_SOURCE');
     const result = await reader.read(url, context, signal, guard);
-    if (!result.ok) return result;
+    if (!result.ok) {
+      if (result.error.code === 'RESPONSE_LIMIT' && reader.readRange)
+        return readRangedMedia(
+          (range) => reader.readRange(url, context, signal, range, guard),
+          signal,
+        );
+      return result;
+    }
     const { status, body, contentType } = result.value;
     if (
       status !== 200 ||
@@ -236,6 +291,67 @@ export function createMediaService(
     )
       return failure('UNSUPPORTED_SOURCE');
     return ok(Buffer.from(body));
+  };
+  const streamRead = async (source, operation, signal, guard) => {
+    const policy = streamPolicies.get(source);
+    if (!policy || !reader || signal.aborted) return failure('POLICY_DENIED');
+    const sourceUrl = value(analyzeUrl(source));
+    const live = () =>
+      !signal.aborted &&
+      Date.now() < Date.parse(operation.deadlineAt) &&
+      (!guard || guard.allows(sourceUrl));
+    if (!live()) return failure('CANCELLED');
+    const response = await reader.read(source, operation, signal, guard);
+    if (!response.ok) return response;
+    const mime = response.value.contentType?.split(';')[0]?.trim().toLowerCase();
+    if (
+      response.value.status !== 200 ||
+      !(policy.type === 'hls'
+        ? ['application/vnd.apple.mpegurl', 'application/x-mpegurl'].includes(mime)
+        : mime === 'application/dash+xml')
+    )
+      return failure('UNSUPPORTED_SOURCE');
+    const parts = (policy.type === 'hls' ? parseHlsVod : parseDashVod)(
+      response.value.body,
+      source,
+      policy.parts,
+    );
+    if (!parts) return failure('UNSUPPORTED_SOURCE');
+    let size = 0;
+    const chunks = [];
+    for (const part of parts) {
+      if (!live()) return failure('CANCELLED');
+      const partGuard = guard && {
+        purpose: 'direct-inspection',
+        allows(candidate) {
+          return live() && candidate.requestUrl === part;
+        },
+        onClose(revoke) {
+          guard.onClose(revoke);
+        },
+      };
+      const got = await reader.read(part, operation, signal, partGuard);
+      if (!got.ok) return got;
+      const { status, contentType, body } = got.value;
+      const partMime = contentType?.split(';')[0]?.trim().toLowerCase();
+      if (
+        status !== 200 ||
+        !(body instanceof Uint8Array) ||
+        !body.length ||
+        !(policy.type === 'hls'
+          ? ['video/mp2t', 'application/octet-stream'].includes(partMime) && isMpegTs(body)
+          : ['video/mp4', 'application/mp4', 'application/octet-stream'].includes(partMime) &&
+            isDashPart(body, chunks.length === 0))
+      )
+        return failure('UNSUPPORTED_SOURCE');
+      size += body.length;
+      if (size > MAX_MEDIA_BYTES) return failure('RESPONSE_LIMIT');
+      chunks.push(body);
+    }
+    if (!live()) return failure('CANCELLED');
+    const bytes = Buffer.concat(chunks, size);
+    if (policy.type === 'dash') return probeMp4(bytes) ? ok(bytes) : failure('UNSUPPORTED_SOURCE');
+    return (adapters.remux ?? remuxTs)(bytes, { executable: ffmpegExecutable, operation, signal });
   };
   const demoBytes = (source) =>
     demo.has(source) ? ok(demo.get(source).buffer) : failure('UNSUPPORTED_SOURCE');
@@ -335,11 +451,22 @@ export function createMediaService(
           });
         },
         async direct({ url, guard }) {
-          const result = await read(url.requestUrl, operation, signal, guard);
+          const result = await (streamPolicies.has(url.requestUrl) ? streamRead : read)(
+            url.requestUrl,
+            operation,
+            signal,
+            guard,
+          );
           if (!result.ok) return result;
           const format = describeMedia(url.requestUrl, 'direct', result.value);
           return format
-            ? ok({ title: 'Direct MP4', route: 'direct', formats: [format] })
+            ? ok({
+                title: streamPolicies.has(url.requestUrl)
+                  ? `${streamPolicies.get(url.requestUrl).type.toUpperCase()} VOD`
+                  : 'Direct MP4',
+                route: 'direct',
+                formats: [format],
+              })
             : failure('UNSUPPORTED_SOURCE');
         },
       });
@@ -353,7 +480,7 @@ export function createMediaService(
           if (kind === 'demo') return demoBytes(source);
           if (!(kind === 'site' ? siteMedia : directUrls).has(source))
             return failure('POLICY_DENIED');
-          return read(source, context, cancellation);
+          return (streamPolicies.has(source) ? streamRead : read)(source, context, cancellation);
         },
       );
     },

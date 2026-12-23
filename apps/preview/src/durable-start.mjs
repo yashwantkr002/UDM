@@ -14,6 +14,8 @@ try {
     urls: JSON.parse(process.env.UDM_PREVIEW_APPROVED_URLS ?? '[]'),
     sites: JSON.parse(process.env.UDM_PREVIEW_SITES ?? '[]'),
     browserExecutable: process.env.UDM_BROWSER_EXECUTABLE,
+    streams: JSON.parse(process.env.UDM_PREVIEW_STREAMS ?? '[]'),
+    ffmpegExecutable: process.env.UDM_FFMPEG_EXECUTABLE,
     dnsAddress: process.env.UDM_PREVIEW_DNS,
     dnsPort: Number(process.env.UDM_PREVIEW_DNS_PORT ?? 53),
     denyCidrs: JSON.parse(process.env.UDM_PREVIEW_DENY_CIDRS ?? '[]'),

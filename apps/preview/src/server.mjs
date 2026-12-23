@@ -153,16 +153,50 @@ export function createPreviewServer(media, service = createJobService(media)) {
           return send(200, await service.cancel(cancel[1]));
         }
         const asset = /^\/preview-api\/assets\/([0-9a-f-]{36})$/.exec(path);
-        if (asset && method === 'GET') {
+        if (asset && (method === 'GET' || method === 'HEAD')) {
           const { buffer, digest: sha } = await service.asset(asset[1]);
-          res.writeHead(200, {
+          const etag = `"sha256-${sha}"`;
+          const total = buffer.length;
+          let start = 0,
+            end = total - 1,
+            status = 200;
+          const range = req.headers.range;
+          if (
+            method === 'GET' &&
+            range !== undefined &&
+            (!req.headers['if-range'] || req.headers['if-range'] === etag)
+          ) {
+            const match = /^bytes=([0-9]{0,10})-([0-9]{0,10})$/.exec(range);
+            if (match && (match[1] || match[2])) {
+              if (!match[1]) start = Math.max(0, total - Number(match[2]));
+              else {
+                start = Number(match[1]);
+                if (match[2]) end = Math.min(end, Number(match[2]));
+              }
+            }
+            if (!match || (!match[1] && !match[2]) || start >= total || end < start) {
+              res.writeHead(416, {
+                ...sharedHeaders,
+                'Accept-Ranges': 'bytes',
+                'Content-Range': `bytes */${total}`,
+                ETag: etag,
+                'Content-Length': 0,
+              });
+              return res.end();
+            }
+            status = 206;
+          }
+          res.writeHead(status, {
             ...sharedHeaders,
             'Content-Type': 'application/octet-stream',
-            'Content-Length': buffer.length,
+            'Content-Length': end - start + 1,
             'Content-Disposition': `attachment; filename="udm-${asset[1]}.mp4"`,
             'X-UDM-SHA256': sha,
+            'Accept-Ranges': 'bytes',
+            ETag: etag,
+            ...(status === 206 ? { 'Content-Range': `bytes ${start}-${end}/${total}` } : {}),
           });
-          return res.end(buffer);
+          return res.end(method === 'HEAD' ? undefined : buffer.subarray(start, end + 1));
         }
         if (asset && method === 'DELETE') {
           await json(req, []);

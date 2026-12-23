@@ -145,8 +145,21 @@ console.log('PASS: public media router and private route policy implementation')
 
 for (const [name, exports] of [
   ['browser-engine', ['DYNAMIC_DEMO_URL', 'createOwnedBrowser']],
-  ['media-engine', ['formatLabel', 'normalizeFormats', 'probeMp4']],
-  ['download-engine', ['describeMedia', 'downloadVerified', 'hash']],
+  [
+    'media-engine',
+    [
+      'MAX_MEDIA_BYTES',
+      'formatLabel',
+      'isDashPart',
+      'isMpegTs',
+      'normalizeFormats',
+      'parseDashVod',
+      'parseHlsVod',
+      'probeMp4',
+    ],
+  ],
+  ['media-processor', ['remuxTs']],
+  ['download-engine', ['describeMedia', 'downloadVerified', 'hash', 'readRangedMedia']],
 ]) {
   const entry = await import(`@udm/${name}`);
   assert.deepEqual(Object.keys(entry), exports);

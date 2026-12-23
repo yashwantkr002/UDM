@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { createJob, isTerminalJob, transitionJob } from '@udm/core';
-import { BOUNDED_MEDIA_BYTES } from '@udm/network-engine';
+import { MAX_MEDIA_BYTES } from '@udm/media-engine';
 
 export class PreviewError extends Error {
   constructor(code, status = 400) {
@@ -12,7 +12,7 @@ export class PreviewError extends Error {
 
 const HISTORY_LIMIT = 80;
 const ADMISSION_LIMIT = 20;
-const BYTE_LIMIT = 4 * BOUNDED_MEDIA_BYTES;
+const BYTE_LIMIT = MAX_MEDIA_BYTES;
 const TTL = 15 * 60_000;
 const ASSET_TTL = 24 * 60 * 60_000;
 
@@ -131,8 +131,8 @@ export function createJobService(media) {
       } else {
         if (now() >= job.selection.expiresAt) throw new PreviewError('SELECTION_EXPIRED');
         const occupied = Array.from(assets.values()).reduce((sum, a) => sum + a.buffer.length, 0);
-        if (occupied + BOUNDED_MEDIA_BYTES > BYTE_LIMIT) throw new PreviewError('STORAGE_LIMIT');
-        reserved = BOUNDED_MEDIA_BYTES;
+        if (occupied + job.selection.bytes > BYTE_LIMIT) throw new PreviewError('STORAGE_LIMIT');
+        reserved = job.selection.bytes;
         output = value(await media.download(job.selection, operation, job.controller.signal));
       }
       if (job.state.status === 'cancel_requested' || stopped) {

@@ -1,4 +1,5 @@
-const LIMIT = 8_388_608;
+export const MAX_MEDIA_BYTES = 33_554_432;
+const LIMIT = MAX_MEDIA_BYTES;
 function boxes(buffer, start, end) {
   const result = [];
   for (let pos = start; pos < end; ) {
@@ -78,4 +79,33 @@ export function normalizeFormats(entries) {
       return true;
     })
     .sort((left, right) => (left.height ?? 0) - (right.height ?? 0));
+}
+
+export { parseHlsVod, parseDashVod, isMpegTs } from './manifests.mjs';
+
+export function isDashPart(bytes, initialization) {
+  try {
+    if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > LIMIT) return false;
+    const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const top = boxes(buffer, 0, buffer.length);
+    if (initialization)
+      return (
+        top[0]?.type === 'ftyp' &&
+        top.filter((b) => b.type === 'moov').length === 1 &&
+        top.every((b) => ['ftyp', 'moov', 'free', 'sidx'].includes(b.type))
+      );
+    let pending = false,
+      pairs = 0;
+    for (const box of top) {
+      if (box.type === 'moof' && !pending) pending = true;
+      else if (box.type === 'mdat' && pending && box.end > box.start) {
+        pending = false;
+        pairs++;
+      } else if (!['styp', 'sidx', 'free', 'emsg', 'mfra'].includes(box.type) || pending)
+        return false;
+    }
+    return pairs > 0 && !pending;
+  } catch {
+    return false;
+  }
 }

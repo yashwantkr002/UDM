@@ -122,6 +122,30 @@ test('real SDK sample inspection, 480/720/1080 options, selected binary and SHA,
       assert.equal(bytes.length, option.bytes);
       assert.equal(hash(bytes), result.asset.sha256);
       assert.equal(inspectMp4(bytes), true);
+      const path = `/preview-api/assets/${result.id}`;
+      const etag = asset.headers.get('etag');
+      assert.ok(etag);
+      const range = await call(path, 'GET', undefined, {
+        headers: { Range: 'bytes=2-7', 'If-Range': etag },
+      });
+      assert.equal(range.status, 206);
+      assert.equal(range.headers.get('content-range'), `bytes 2-7/${bytes.length}`);
+      assert.deepEqual(Buffer.from(await range.arrayBuffer()), bytes.subarray(2, 8));
+      const suffix = await call(path, 'GET', undefined, { headers: { Range: 'bytes=-7' } });
+      assert.equal(suffix.status, 206);
+      assert.deepEqual(Buffer.from(await suffix.arrayBuffer()), bytes.subarray(-7));
+      const head = await call(path, 'HEAD');
+      assert.equal(head.status, 200);
+      assert.equal(Number(head.headers.get('content-length')), bytes.length);
+      assert.equal((await head.arrayBuffer()).byteLength, 0);
+      const invalid = await call(path, 'GET', undefined, { headers: { Range: 'bytes=0-1,3-4' } });
+      assert.equal(invalid.status, 416);
+      const mismatch = await call(path, 'GET', undefined, {
+        headers: { Range: 'bytes=2-7', 'If-Range': '"mismatch"' },
+      });
+      assert.equal(mismatch.status, 200);
+      assert.deepEqual(Buffer.from(await mismatch.arrayBuffer()), bytes);
+
       assert.equal(
         (await call(`/preview-api/assets/${result.id}`, 'GET', undefined, { unauth: true })).status,
         401,

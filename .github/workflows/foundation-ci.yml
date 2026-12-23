@@ -140,6 +140,10 @@ jobs:
         timeout-minutes: 10
         run: bash tests/qualification/f03/qualify.sh services
 
+      - name: Verify installed FFmpeg HLS remux and real DASH fragment assembly
+        if: runner.os == 'Linux'
+        run: UDM_FFMPEG_EXECUTABLE="$(command -v ffmpeg)" npm run processor:integration
+
       - name: Verify owned dynamic page in installed Chromium
         if: runner.os == 'Linux'
         run: UDM_BROWSER_EXECUTABLE="$(command -v google-chrome)" npm run browser:integration

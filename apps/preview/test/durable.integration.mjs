@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { ok } from '@udm/contracts';
+import { ok, err } from '@udm/contracts';
 import { once } from 'node:events';
 import { mkdtemp, rm, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -31,6 +31,10 @@ test('real PostgreSQL + BullMQ: durable replay, guarded handoff, download, proce
   const variants = JSON.parse(
     readFileSync(new URL('../fixtures/demo.json', import.meta.url), 'utf8'),
   );
+  const free = Buffer.alloc(8_388_608);
+  free.writeUInt32BE(free.length);
+  free.write('free', 4);
+  const siteBytes = Buffer.concat([Buffer.from(variants[0].base64, 'base64'), free]);
   const config = {
     connectionString: process.env.UDM_DATABASE_URL,
     redisUrl: process.env.UDM_REDIS_URL,
@@ -43,21 +47,22 @@ test('real PostgreSQL + BullMQ: durable replay, guarded handoff, download, proce
         createReader: () =>
           ok({
             async read(url) {
-              return ok(
-                url === siteAsset
-                  ? {
-                      status: 200,
-                      contentType: 'video/mp4',
-                      body: Buffer.from(variants[0].base64, 'base64'),
-                    }
-                  : {
-                      status: 200,
-                      contentType: 'application/json',
-                      body: Buffer.from(
-                        JSON.stringify({ collection: { items: [{ href: siteAsset }] } }),
-                      ),
-                    },
-              );
+              if (url === siteAsset) return err({ code: 'RESPONSE_LIMIT' });
+              return ok({
+                status: 200,
+                contentType: 'application/json',
+                body: Buffer.from(JSON.stringify({ collection: { items: [{ href: siteAsset }] } })),
+              });
+            },
+            async readRange(url, _operation, _signal, range) {
+              assert.equal(url, siteAsset);
+              const end = Math.min(range.end, siteBytes.length - 1);
+              return ok({
+                status: 206,
+                contentType: 'video/mp4',
+                body: siteBytes.subarray(range.start, end + 1),
+                range: { start: range.start, end, total: siteBytes.length, etag: '"owned-v1"' },
+              });
             },
           }),
       },
@@ -72,11 +77,12 @@ test('real PostgreSQL + BullMQ: durable replay, guarded handoff, download, proce
     await once(server, 'listening');
     const root = `http://127.0.0.1:${server.address().port}`;
     let cookie;
-    const call = (path, method = 'GET', body, key = randomUUID()) =>
+    const call = (path, method = 'GET', body, key = randomUUID(), headers = {}) =>
       fetch(`${root}/preview-api${path}`, {
         method,
         headers: {
           ...(cookie ? { cookie } : {}),
+          ...headers,
           ...(method === 'GET'
             ? {}
             : { origin: root, 'content-type': 'application/json', 'idempotency-key': key }),
@@ -187,6 +193,7 @@ test('real PostgreSQL + BullMQ: durable replay, guarded handoff, download, proce
     const siteInspection = await until(() => get(siteAcceptedJob.id));
     assert.equal(siteInspection.status, 'completed');
     assert.equal(siteInspection.inspection.route, 'site');
+    assert.ok(siteInspection.inspection.options[0].bytes > 8388608);
     const siteDownload = await call('/downloads', 'POST', {
       inspectionId: siteInspection.id,
       optionId: siteInspection.inspection.options[0].id,
@@ -199,7 +206,18 @@ test('real PostgreSQL + BullMQ: durable replay, guarded handoff, download, proce
     call = await start();
     for (const id of downloadIds) {
       assert.equal((await get(id)).status, 'completed');
-      assert.equal((await call(`/assets/${id}`)).status, 200);
+      const response = await call(`/assets/${id}`);
+      assert.equal(response.status, 200);
+      const saved = Buffer.from(await response.arrayBuffer());
+      if (id === siteJob.id) {
+        assert.deepEqual(saved, siteBytes);
+        const half = await call(`/assets/${id}`, 'GET', undefined, randomUUID(), {
+          Range: 'bytes=8388608-',
+          'If-Range': response.headers.get('etag'),
+        });
+        assert.equal(half.status, 206);
+        assert.deepEqual(Buffer.from(await half.arrayBuffer()), siteBytes.subarray(8388608));
+      }
       assert.equal((await call(`/assets/${id}`, 'DELETE', {})).status, 200);
       assert.equal((await call(`/assets/${id}`)).status, 404);
     }
