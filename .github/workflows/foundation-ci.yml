@@ -117,6 +117,16 @@ jobs:
       - name: Dependency vulnerability audit
         run: npm audit --audit-level=high --registry=https://registry.npmjs.org
 
+      - name: Qualify F03 clients on Windows
+        if: runner.os == 'Windows'
+        timeout-minutes: 8
+        run: bash tests/qualification/f03/qualify.sh clients
+
+      - name: Qualify F03 clients, migrations and worker recovery on Linux
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        run: bash tests/qualification/f03/qualify.sh services
+
       - name: Check working tree remains clean
         run: |
           git diff --exit-code
