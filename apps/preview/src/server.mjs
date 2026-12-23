@@ -154,6 +154,12 @@ export function createPreviewServer(media, service = createJobService(media)) {
           await json(req, []);
           return send(200, await service.cancel(cancel[1]));
         }
+        const control = /^\/preview-api\/jobs\/([0-9a-f-]{36})\/(pause|resume)$/.exec(path);
+        if (method === 'POST' && control) {
+          const { version } = await json(req, ['version']);
+          if (!service.transferControl) throw new PreviewError('DURABLE_REQUIRED', 409);
+          return send(200, await service.transferControl(control[1], control[2], version));
+        }
         const asset = /^\/preview-api\/assets\/([0-9a-f-]{36})$/.exec(path);
         if (asset && (method === 'GET' || method === 'HEAD')) {
           const payload = await service.asset(asset[1]);

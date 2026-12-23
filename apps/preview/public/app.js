@@ -24,6 +24,9 @@ const messages = {
   RESPONSE_LIMIT: 'The media exceeds the selected transfer or processing limit.',
   DNS_FAILED: 'The approved DNS resolver could not resolve the source.',
   DEADLINE_EXCEEDED: 'The operation timed out.',
+  CHECKPOINT_REQUIRED: 'Pause requires a committed range. Recheck the current job.',
+  STALE_VERSION: 'Job changed. Refresh and try again.',
+  DURABLE_REQUIRED: 'Pause and resume require native durable mode.',
   POLICY_DENIED: 'The source was denied by destination policy.',
 };
 let selectedId = null;
@@ -32,6 +35,7 @@ let demoUrl = '';
 let timer;
 let polling = false;
 let jobs = [];
+const progressSamples = new Map();
 const message = (code) => messages[code] ?? `Operation failed (${code}).`;
 
 async function request(path, method = 'GET', body) {
@@ -118,6 +122,24 @@ function render() {
     if (!['completed', 'failed', 'cancelled', 'expired'].includes(job.status))
       meta.append(make('span', job.stage.replaceAll('_', ' '), 'meta'));
     if (job.error && job.status === 'failed') meta.append(make('span', message(job.error), 'meta'));
+    if (job.transfer) {
+      const { bytes, total } = job.transfer;
+      const last = progressSamples.get(job.id);
+      const percent = total > 0 ? Math.min(100, Math.floor((bytes * 100) / total)) : 0;
+      const detail = make(
+        'span',
+        `${size(bytes)} / ${size(total)} · ${percent}% committed`,
+        'meta',
+      );
+      meta.append(detail);
+      if (job.status === 'running' && last?.rate > 0)
+        meta.append(make('span', `${size(last.rate)}/s observed`, 'meta'));
+      const progress = make('progress', '', 'transfer-progress');
+      progress.max = total;
+      progress.value = bytes;
+      progress.setAttribute('aria-label', 'Committed download bytes');
+      info.append(progress);
+    }
     if (job.asset) meta.append(make('span', size(job.asset.bytes), 'meta'));
     info.append(meta);
     const actions = make('div', '', 'actions');
@@ -133,7 +155,20 @@ function render() {
           true,
         ),
       );
-    if (['queued', 'running'].includes(job.status))
+    if (job.transfer?.canPause || job.status === 'paused') {
+      const command = job.status === 'paused' ? 'resume' : 'pause';
+      actions.append(
+        action(
+          command === 'pause' ? 'Pause' : 'Resume',
+          async () => {
+            await request(`/jobs/${job.id}/${command}`, 'POST', { version: job.version });
+            await poll();
+          },
+          true,
+        ),
+      );
+    }
+    if (['queued', 'running', 'retry_wait', 'pause_requested', 'paused'].includes(job.status))
       actions.append(
         action(
           'Cancel',
@@ -169,6 +204,24 @@ async function poll() {
   polling = true;
   try {
     const { jobs: current } = await request('/jobs');
+    const now = performance.now();
+    const retained = new Set();
+    for (const job of current) {
+      if (!job.transfer) continue;
+      retained.add(job.id);
+      const last = progressSamples.get(job.id);
+      const bytes = job.transfer.bytes;
+      const rate =
+        last &&
+        last.status === 'running' &&
+        job.status === 'running' &&
+        bytes > last.bytes &&
+        now > last.now
+          ? ((bytes - last.bytes) * 1000) / (now - last.now)
+          : 0;
+      progressSamples.set(job.id, { bytes, now, rate, status: job.status });
+    }
+    for (const key of progressSamples.keys()) if (!retained.has(key)) progressSamples.delete(key);
     jobs = current;
     render();
   } catch (error) {
@@ -183,9 +236,9 @@ async function poll() {
 }
 function enter(data) {
   demoUrl = data.demoUrl;
-  saveLimit = data.storageMode === 'durable' ? 134217728 : 33554432;
+  saveLimit = data.storageMode === 'durable' ? 2147483648 : 33554432;
   $('media-limit').textContent =
-    data.storageMode === 'durable' ? 'Direct MP4 · up to 128 MiB' : 'MP4 · up to 32 MiB';
+    data.storageMode === 'durable' ? 'Direct MP4 · up to 2 GiB' : 'MP4 · up to 32 MiB';
   $('storage-note').textContent =
     data.storageMode === 'durable'
       ? 'Local jobs and verified files persist across restarts.'

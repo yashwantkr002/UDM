@@ -16,12 +16,12 @@ const fail = (code, status) => {
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const HEX = /^[0-9a-f]{64}$/;
-const MAX_BYTES = 134217728;
+const MAX_BYTES = 2147483648;
 const OUTSTANDING = 20n;
 const CHECKPOINT_INTERVAL = 4194304;
-const STORAGE = 134217728n; // bounded durable installation storage quota
+const STORAGE = 2147483648n; // bounded durable installation storage quota
 const TTL = 15 * 60_000;
-const DEADLINE = 5 * 60_000;
+const DEADLINE = 15 * 60_000;
 const ASSET_TTL = 24 * 60 * 60_000;
 const LIMITS = { admission: OUTSTANDING, execution: 1n, storage_bytes: STORAGE };
 const date = (n) => new Date(n);
@@ -48,8 +48,8 @@ function state(row) {
     fence: row.fence,
     dispatchGeneration: row.dispatchGeneration,
     deadlineAt: millis(row.deadlineAt),
-    resumable: false,
-    checkpointId: null,
+    resumable: row.kind === 'download',
+    checkpointId: row.checkpointId ?? null,
     failures: row.failures,
     recoveries: row.recoveries,
     retryAt: millis(row.retryAt),
@@ -79,6 +79,7 @@ function columns(job) {
     recoveries: job.recoveries,
     retryAt: job.retryAt === null ? null : date(job.retryAt),
     incident: job.incident,
+    checkpointId: isTerminalJob(job.status) ? null : job.checkpointId,
   };
 }
 const guard = (job) => ({
@@ -103,6 +104,7 @@ const publicState = (job, row = {}) => ({
   error: row.error ?? null,
   inspection: null,
   asset: null,
+  transfer: null,
 });
 
 function checkedCandidate(result) {
@@ -206,6 +208,40 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
     )
       fail('INVALID_CHECKPOINT');
     return { offset: cp.offset, etag: cp.etag, prefixDigest: cp.prefixDigest };
+  }
+
+  function verifiedCheckpoint(artifact, plan, instant) {
+    if (
+      !artifact?.checkpointEnvelope ||
+      !plan?.envelope ||
+      millis(plan.expiresAt) <= instant ||
+      artifact.bytes !== plan.expectedBytes ||
+      artifact.digest !== plan.digest
+    )
+      return null;
+    try {
+      return checkedCheckpoint(
+        codec.open(artifact.id, 'checkpoint', artifact.checkpointEnvelope),
+        artifact,
+        plan,
+      );
+    } catch {
+      return null;
+    }
+  }
+  async function currentCheckpoint(tx, r, before, instant) {
+    if (!before.lease || before.stage !== 'downloading') return null;
+    const artifact = await tx.artifact.findFirst({
+      where: {
+        ownerId,
+        jobId: r.id,
+        attemptId: before.lease.attemptId,
+        fence: before.fence,
+        status: 'staged',
+        storageReservation: { status: 'held' },
+      },
+    });
+    return verifiedCheckpoint(artifact, r.plan, instant) ? artifact : null;
   }
 
   async function clock(tx) {
@@ -466,7 +502,7 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
             kind,
             parentId: null,
             stages: [kind === 'inspection' ? 'extracting' : 'downloading', 'finalizing'],
-            resumable: false,
+            resumable: kind === 'download',
             deadlineAt: deadline,
           },
           instant,
@@ -625,6 +661,22 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
       });
       registered = false;
     },
+    async heartbeat(claim) {
+      return transaction(async (tx) => {
+        await requireWorker(tx);
+        const r = await row(tx, claim.guard.jobId);
+        const before = state(r),
+          instant = await clock(tx);
+        if (claim.guard.workerId !== workerId || before.status !== 'running') return false;
+        const next = transitionJob(before, { type: 'heartbeat', guard: claim.guard }, instant);
+        if (!next.ok) return false;
+        await tx.jobLease.update({
+          where: { jobId: r.id },
+          data: { expiresAt: date(next.value.lease.expiresAt) },
+        });
+        return true;
+      });
+    },
     async saveCheckpoint(claim, checkpoint) {
       return transaction(async (tx) => {
         await requireWorker(tx);
@@ -709,6 +761,15 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
           take: 80,
           include: {
             lease: true,
+            plan: true,
+            artifacts: {
+              where: {
+                status: { in: ['staged', 'verified'] },
+                storageReservation: { status: 'held' },
+              },
+              orderBy: { fence: 'desc' },
+              take: 1,
+            },
             snapshot: {
               include: { media: { include: { options: { include: { format: true } } } } },
             },
@@ -717,6 +778,23 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
         });
         return rows.map((r) => {
           const result = publicState(state(r), r);
+          if (r.kind === 'download' && r.plan && !isTerminalJob(r.status)) {
+            const artifact = r.artifacts[0];
+            const checkpoint = verifiedCheckpoint(artifact, r.plan, instant);
+            const committed =
+              artifact?.status === 'verified' ? Number(artifact.bytes) : (checkpoint?.offset ?? 0);
+            result.transfer = {
+              bytes: committed,
+              total: Number(r.plan.expectedBytes),
+              canPause:
+                r.status === 'running' &&
+                r.stage === 'downloading' &&
+                !!checkpoint &&
+                !!r.lease &&
+                artifact.attemptId === r.lease.attemptId &&
+                artifact.fence === r.fence,
+            };
+          }
           if (r.snapshot && millis(r.snapshot.expiresAt) > instant && r.status === 'completed') {
             const media = r.snapshot.media[0];
             if (media)
@@ -830,21 +908,22 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
                   jobId: r.id,
                   status: 'staged',
                   checkpointEnvelope: { not: dbNull },
-                  attempt: { status: 'abandoned' },
+                  attempt: { status: { in: ['abandoned', 'paused', 'retryable'] } },
+                  ...(r.checkpointId ? { id: r.checkpointId } : {}),
                   storageReservation: { status: 'held' },
                 },
                 include: { attempt: true },
                 orderBy: { fence: 'desc' },
               }));
             if (prior) {
-              const retired = await tx.localWorkerRun.findFirst({
-                where: { id: prior.attempt.workerId, ownerId, retiredAt: { not: null } },
-              });
-              if (
-                !retired ||
-                prior.bytes !== r.plan.expectedBytes ||
-                prior.digest !== r.plan.digest
-              )
+              const ceased =
+                prior.attempt.status === 'abandoned'
+                  ? await tx.localWorkerRun.findFirst({
+                      where: { id: prior.attempt.workerId, ownerId, retiredAt: { not: null } },
+                    })
+                  : prior.attempt.finishedAt &&
+                    ['paused', 'retryable'].includes(prior.attempt.status);
+              if (!ceased || prior.bytes !== r.plan.expectedBytes || prior.digest !== r.plan.digest)
                 fail('INVALID_CHECKPOINT');
               const checkpoint = checkedCheckpoint(
                 codec.open(prior.id, 'checkpoint', prior.checkpointEnvelope),
@@ -874,6 +953,7 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
                 artifact: { id: adopted.id, bytes: Number(adopted.bytes), digest: adopted.digest },
               };
             } else {
+              if (r.checkpointId) fail('INVALID_CHECKPOINT');
               const held = await reservation(
                 tx,
                 'storage_bytes',
@@ -1014,13 +1094,52 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
           await persist(tx, before, next, 'cancelled', instant, { error: 'CANCELLED' });
           return false;
         }
+        if (before.status === 'pause_requested') {
+          // The service acknowledges only after its producer and file handle have closed.
+          const a = await currentCheckpoint(tx, r, before, instant);
+          const next = value(
+            transitionJob(
+              before,
+              a
+                ? { type: 'paused', guard: guard(before), verifiedCheckpointId: a.id }
+                : { type: 'failure', guard: guard(before), transient: false },
+              instant,
+            ),
+          );
+          await closeAttempt(tx, before, a ? 'paused' : 'failed', instant);
+          await persist(tx, before, next, a ? 'paused' : 'pause_failed', instant, {
+            error: a ? null : 'CHECKPOINT_REQUIRED',
+          });
+          return false;
+        }
         if (before.version !== g.version || before.status !== g.status) return false;
         if (!outcome.ok) {
+          const transient =
+            before.kind === 'download' &&
+            before.stage === 'downloading' &&
+            ['NETWORK_FAILED', 'DNS_FAILED'].includes(outcome.error);
           const next = value(
-            transitionJob(before, { type: 'failure', guard: g, transient: false }, instant),
+            transitionJob(before, { type: 'failure', guard: g, transient }, instant),
           );
-          await closeAttempt(tx, before, 'failed', instant);
-          await persist(tx, before, next, 'failed', instant, { error: cleanCode(outcome.error) });
+          const a =
+            next.status === 'retry_wait' ? await currentCheckpoint(tx, r, before, instant) : null;
+          await closeAttempt(tx, before, a ? 'retryable' : 'failed', instant);
+          if (next.status === 'retry_wait' && !a)
+            await tx.artifact.updateMany({
+              where: { ownerId, jobId: r.id, attemptId: g.attemptId, status: 'staged' },
+              data: { status: 'deleting', checkpointEnvelope: dbNull },
+            });
+          await persist(
+            tx,
+            before,
+            next,
+            next.status === 'retry_wait' ? 'retry_scheduled' : 'failed',
+            instant,
+            {
+              error: cleanCode(outcome.error),
+              checkpointId: a?.id ?? null,
+            },
+          );
           return false;
         }
         const next = value(
@@ -1065,6 +1184,43 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
         return true;
       });
     },
+    async transferControl(jobId, action, version) {
+      if (
+        !['pause', 'resume'].includes(action) ||
+        typeof version !== 'string' ||
+        !/^[1-9][0-9]{0,18}$/.test(version)
+      )
+        fail('INVALID_CONTROL', 400);
+      return transaction(async (tx) => {
+        const r = await row(tx, jobId),
+          before = state(r),
+          instant = await clock(tx);
+        if (before.version !== BigInt(version)) fail('STALE_VERSION');
+        let command;
+        if (action === 'pause') {
+          if (!(await currentCheckpoint(tx, r, before, instant))) fail('CHECKPOINT_REQUIRED');
+          command = { type: 'pause', version: before.version };
+        } else {
+          const a =
+            before.checkpointId &&
+            (await tx.artifact.findFirst({
+              where: {
+                id: before.checkpointId,
+                ownerId,
+                jobId,
+                status: 'staged',
+                attempt: { status: 'paused', finishedAt: { not: null } },
+                storageReservation: { status: 'held' },
+              },
+            }));
+          if (!verifiedCheckpoint(a, r.plan, instant)) fail('CHECKPOINT_REQUIRED');
+          command = { type: 'resume', version: before.version, verifiedCheckpointId: a.id };
+        }
+        const next = value(transitionJob(before, command, instant));
+        await persist(tx, before, next, action, instant, { error: null });
+        return publicState(next, r);
+      });
+    },
     async cancel(jobId) {
       return transaction(async (tx) => {
         const r = await row(tx, jobId),
@@ -1102,7 +1258,7 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
             OR: [
               {
                 deadlineAt: { lte: date(instant) },
-                status: { in: ['queued', 'running', 'retry_wait'] },
+                status: { in: ['queued', 'running', 'retry_wait', 'paused'] },
               },
               { lease: { expiresAt: { lte: date(instant) } } },
               { lease: { workerId: { in: [...retiredIds] } } },
@@ -1285,7 +1441,9 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
               {
                 job: { status: { in: ['failed', 'cancelled', 'expired'] } },
                 output: null,
-                attempt: { status: { in: ['failed', 'cancelled', 'completed'] } },
+                attempt: {
+                  status: { in: ['failed', 'cancelled', 'completed', 'paused', 'retryable'] },
+                },
               },
               { status: 'deleting' },
               {

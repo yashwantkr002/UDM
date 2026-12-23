@@ -171,6 +171,11 @@ test('real PostgreSQL + BullMQ: durable replay, guarded handoff, download, proce
         return found;
     };
     const inspected = await until(() => get(first.id));
+    const notResumable = await call(`/jobs/${first.id}/pause`, 'POST', {
+      version: inspected.version,
+    });
+    assert.equal(notResumable.status, 409);
+    assert.equal((await call(`/jobs/${first.id}/resume`, 'POST', { version: '1' })).status, 409);
     assert.equal(inspected.status, 'completed');
     assert.equal((await until(() => get(queued.id))).status, 'completed');
     assert.deepEqual(
@@ -257,7 +262,7 @@ test('real process death resumes a fenced, committed range checkpoint without a 
   const variant = JSON.parse(
     readFileSync(new URL('../fixtures/demo.json', import.meta.url), 'utf8'),
   )[0];
-  const padding = Buffer.alloc(75497472);
+  const padding = Buffer.alloc(138412032);
   padding.writeUInt32BE(padding.length);
   padding.write('free', 4);
   const bytes = Buffer.concat([Buffer.from(variant.base64, 'base64'), padding]);
@@ -325,7 +330,7 @@ test('real process death resumes a fenced, committed range checkpoint without a 
     assert.equal(completed.status, 'completed', completed.error);
     assert.deepEqual(
       intervals.map((r) => r.start),
-      Array.from({ length: 18 }, (_, i) => (i + 1) * 4194304),
+      Array.from({ length: 33 }, (_, i) => (i + 1) * 4194304),
     );
     assert.ok(intervals.every((r) => r.etag === '"owned-v1"'));
     assert.deepEqual(await readdir(directory), [artifactName]);
@@ -347,6 +352,122 @@ test('real process death resumes a fenced, committed range checkpoint without a 
     }
     await service?.stop();
     await db?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('durable pause survives restart, exact resume and bounded automatic retry retain one verified artifact', {
+  timeout: 90000,
+}, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'udm-pause-'));
+  const source = 'https://media.example/owned-pause.mp4';
+  const variant = JSON.parse(
+    readFileSync(new URL('../fixtures/demo.json', import.meta.url), 'utf8'),
+  )[0];
+  const pad = Buffer.alloc((12 * 4194304) / 4);
+  pad.writeUInt32BE(pad.length);
+  pad.write('free', 4);
+  const bytes = Buffer.concat([Buffer.from(variant.base64, 'base64'), pad]);
+  let mode = 'inspect',
+    failures = 0;
+  const ranges = [];
+  const media = createMediaService(
+    { urls: [source] },
+    {
+      createReader: () =>
+        ok({
+          async read() {
+            return err({ code: 'RESPONSE_LIMIT' });
+          },
+          async readRange(url, _operation, signal, range) {
+            assert.equal(url, source);
+            if (mode !== 'inspect') ranges.push(range.start);
+            if (mode === 'pause' && range.start === 4194304) {
+              if (!signal.aborted) await once(signal, 'abort');
+              return err({ code: 'CANCELLED' });
+            }
+            if (mode === 'resume' && range.start === 8388608 && failures++ < 2)
+              return err({ code: 'NETWORK_FAILED' });
+            const end = Math.min(range.end, bytes.length - 1);
+            return ok({
+              status: 206,
+              contentType: 'video/mp4',
+              body: bytes.subarray(range.start, end + 1),
+              range: { start: range.start, end, total: bytes.length, etag: '"pause-v1"' },
+            });
+          },
+        }),
+    },
+  );
+  const config = {
+    connectionString: process.env.UDM_DATABASE_URL,
+    redisUrl: process.env.UDM_REDIS_URL,
+    ownerId: randomUUID(),
+    masterKey: randomBytes(32).toString('base64url'),
+    directory,
+    media,
+  };
+  let service;
+  try {
+    service = await createDurableService(config);
+    const inspection = await service.inspect(source, randomUUID());
+    const ready = await until(async () =>
+      (await service.list()).find((j) => j.id === inspection.id && j.inspection),
+    );
+    mode = 'pause';
+    const accepted = await service.download(ready.id, ready.inspection.options[0].id, randomUUID());
+    const active = await until(async () =>
+      (await service.list()).find((j) => j.id === accepted.id && j.transfer?.canPause),
+    );
+    assert.equal(active.transfer.bytes, 4194304);
+    // One real periodic lease renewal while transport is intentionally stalled.
+    await delay(16000);
+    const afterHeartbeat = (await service.list()).find((j) => j.id === accepted.id);
+    assert.equal(afterHeartbeat.status, 'running');
+    assert.equal(afterHeartbeat.version, active.version);
+    await assert.rejects(service.transferControl(accepted.id, 'pause', '1'), {
+      code: 'STALE_VERSION',
+    });
+    await service.transferControl(accepted.id, 'pause', active.version);
+    const paused = await until(async () =>
+      (await service.list()).find((j) => j.id === accepted.id && j.status === 'paused'),
+    );
+    assert.equal(paused.transfer.bytes, 4194304);
+    const [filename] = await readdir(directory);
+    assert.ok(filename);
+    await service.stop();
+    service = await createDurableService(config);
+    const recovered = (await service.list()).find((j) => j.id === accepted.id);
+    assert.equal(recovered.status, 'paused');
+    assert.equal(recovered.transfer.bytes, 4194304);
+    assert.deepEqual(await readdir(directory), [filename]);
+    mode = 'resume';
+    await service.transferControl(accepted.id, 'resume', recovered.version);
+    const waiting = await until(async () =>
+      (await service.list()).find((j) => j.id === accepted.id && j.status === 'retry_wait'),
+    );
+    assert.equal(waiting.transfer.bytes, 8388608);
+    assert.equal(waiting.error, 'NETWORK_FAILED');
+    const complete = await until(async () =>
+      (await service.list()).find(
+        (j) => j.id === accepted.id && ['completed', 'failed', 'expired'].includes(j.status),
+      ),
+    );
+    assert.equal(complete.status, 'completed', complete.error);
+    assert.deepEqual(ranges, [0, 4194304, 4194304, 8388608, 8388608, 8388608, 12582912]);
+    assert.deepEqual(await readdir(directory), [filename]);
+    const asset = await service.asset(accepted.id);
+    try {
+      const checksum = createHash('sha256');
+      for await (const chunk of asset.stream(0, asset.bytes - 1)) checksum.update(chunk);
+      assert.equal(checksum.digest('hex'), hash(bytes));
+    } finally {
+      await asset.close();
+    }
+    await service.remove(accepted.id);
+    await until(async () => (await readdir(directory)).length === 0);
+  } finally {
+    await service?.stop();
     await rm(directory, { recursive: true, force: true });
   }
 });

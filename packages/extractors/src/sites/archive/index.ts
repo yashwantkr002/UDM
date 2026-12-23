@@ -82,7 +82,7 @@ const inspect: ExtractionStrategy = async ({ match }, context) => {
         !/^[A-Za-z0-9 _.-]+\.mp4$/i.test(name) ||
         file.private ||
         !Number.isSafeInteger(Number(file.size)) ||
-        Number(file.size) > 8388608 ||
+        Number(file.size) > 2147483648 ||
         Number(file.size) <= 0
       )
         continue;

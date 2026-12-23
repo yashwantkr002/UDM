@@ -54,6 +54,7 @@ model Job {
   fence              BigInt
   dispatchGeneration BigInt?             @map("dispatch_generation")
   deadlineAt         DateTime            @map("deadline_at") @db.Timestamptz(3)
+  checkpointId       String?             @map("checkpoint_id") @db.Uuid
   retryAt            DateTime?           @map("retry_at") @db.Timestamptz(3)
   failures           Json
   recoveries         Int                 @default(0)

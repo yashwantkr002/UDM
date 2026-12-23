@@ -5,7 +5,7 @@ import { constants } from 'node:fs';
 import { hostname, platform } from 'node:os';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const MAX = 134217728;
+const MAX = 2147483648;
 const IO_CHUNK = 262144;
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const validate = (a) => {
@@ -122,6 +122,7 @@ export async function createSpool(directory) {
     await asset.close();
   };
   const read = async (a) => {
+    if (a.bytes > 33554432) throw new Error('Buffered artifact exceeds limit');
     const asset = await openVerified(a);
     try {
       const chunks = [];

@@ -2,20 +2,31 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ok } from '@udm/contracts';
 import { analyzeUrl, ExtractionScope, extractionFailure } from '@udm/core';
-import { createExtractorRegistry, archiveRegistration, nasaRegistration } from '@udm/extractors';
+import {
+  createExtractorRegistry,
+  archiveRegistration,
+  nasaRegistration,
+  framatubeRegistration,
+  parseFramatubeVideo,
+} from '@udm/extractors';
 
-const registry = createExtractorRegistry([archiveRegistration, nasaRegistration], {
-  revision: 1,
-  entries: [archiveRegistration, nasaRegistration].map((r) => ({
-    extractorId: r.metadata.id,
-    status: 'enabled',
-    priority: 1,
-  })),
-});
+const registry = createExtractorRegistry(
+  [archiveRegistration, nasaRegistration, framatubeRegistration],
+  {
+    revision: 1,
+    entries: [archiveRegistration, nasaRegistration, framatubeRegistration].map((r) => ({
+      extractorId: r.metadata.id,
+      status: 'enabled',
+      priority: 1,
+    })),
+  },
+);
 assert.ok(registry.ok);
 const encoder = new TextEncoder();
 const archive = 'https://archive.org/details/sample';
 const nasa = 'https://images.nasa.gov/details/sample';
+const framaId = '9c9de5e8-0a1e-484a-b099-e80766180a6d';
+const frama = `https://framatube.org/videos/watch/${framaId}`;
 const metadata = { identifier: 'sample', mediatype: 'movies', title: 'Sample title' };
 const goodArchive = {
   metadata,
@@ -50,7 +61,9 @@ async function run(page: string, payload: unknown, status = 200, failed = false)
             input.requestUrl,
             page === nasa
               ? 'https://images-api.nasa.gov/asset/sample'
-              : 'https://archive.org/metadata/sample',
+              : page === frama
+                ? `https://framatube.org/api/v1/videos/${framaId}`
+                : 'https://archive.org/metadata/sample',
           );
           return failed
             ? extractionFailure('NETWORK_FAILED')
@@ -104,7 +117,7 @@ test('Archive candidates require matching public item, qualified server path and
       {},
       { name: 'x.webm', size: '7' },
       { name: 'private.mp4', private: true, size: '7' },
-      { name: 'big.mp4', size: '8388609' },
+      { name: 'big.mp4', size: '2147483649' },
       { name: 'zero.mp4', size: '0' },
       { name: 'missing-size.mp4' },
       { name: 'sample clip.mp4', size: '7000' },
@@ -144,4 +157,52 @@ test('Archive candidates require matching public item, qualified server path and
   }
   assert.equal((await run(archive, goodArchive, 404)).ok, false);
   assert.equal((await run(archive, goodArchive, 200, true)).ok, false);
+});
+
+test('Framatube parser requires public published local non-live download-enabled metadata', async () => {
+  const file = 'https://framatube.org/static/webseed/owned.mp4';
+  const payload = {
+    uuid: framaId,
+    name: 'Sample',
+    isLocal: true,
+    isLive: false,
+    downloadEnabled: true,
+    privacy: { id: 1 },
+    state: { id: 1 },
+    files: [{ fileUrl: file, size: 12345, hasVideo: true }],
+  };
+  const result = await run(frama, payload);
+  assert.ok(result.ok);
+  assert.deepEqual(result.value.formats[0]?.source, { type: 'direct', url: file });
+  const bad = [
+    null,
+    {},
+    { ...payload, uuid: 'other' },
+    { ...payload, isLocal: false },
+    { ...payload, isLive: true },
+    { ...payload, downloadEnabled: false },
+    { ...payload, privacy: { id: 2 } },
+    { ...payload, state: { id: 2 } },
+    { ...payload, files: [] },
+    { ...payload, files: Array(33).fill({}) },
+    { ...payload, files: [{ fileUrl: 'https://evil.example/static/webseed/owned.mp4', size: 10 }] },
+    { ...payload, files: [{ fileUrl: file, size: 2147483649 }] },
+    { ...payload, files: [{ fileUrl: file, size: 0 }] },
+    { ...payload, files: [{ fileUrl: file, size: 100, hasVideo: false }] },
+    { ...payload, files: [{ fileUrl: `${file}?token=secret`, size: 100 }] },
+  ];
+  for (const candidate of bad) assert.equal((await run(frama, candidate)).ok, false);
+  assert.equal((await run(frama, payload, 404)).ok, false);
+  assert.equal((await run(frama, payload, 200, true)).ok, false);
+  assert.equal(parseFramatubeVideo('bad', encoder.encode(JSON.stringify(payload))), null);
+  assert.equal(parseFramatubeVideo(framaId, new Uint8Array([255])), null);
+  assert.equal(parseFramatubeVideo(framaId, new Uint8Array(1048577)), null);
+  const fallback = await run(frama, {
+    ...payload,
+    name: '',
+    files: [null, {}, payload.files[0], payload.files[0]],
+  });
+  assert.ok(fallback.ok);
+  assert.equal(fallback.value.formats.length, 1);
+  assert.equal(fallback.value.title, 'Framatube video');
 });

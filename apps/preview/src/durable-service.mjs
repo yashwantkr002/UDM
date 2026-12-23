@@ -52,11 +52,23 @@ export async function createDurableService({
     active.set(work.guard.jobId, controller);
     const timer = setTimeout(
       () => controller.abort(),
-      Math.max(
-        1,
-        Math.min(45_000, Math.min(work.deadlineAt, work.leaseExpiresAt) - Date.now() - 1000),
-      ),
+      Math.max(1, work.deadlineAt - Date.now() - 1000),
     );
+    let heartbeat;
+    const beat = setInterval(() => {
+      if (heartbeat || controller.signal.aborted) return;
+      heartbeat = db
+        .heartbeat(work)
+        .then(
+          (ok) => {
+            if (!ok) controller.abort();
+          },
+          () => controller.abort(),
+        )
+        .finally(() => {
+          heartbeat = undefined;
+        });
+    }, 15000);
     const operation = {
       operationId: randomUUID(),
       startedAt: new Date().toISOString(),
@@ -95,6 +107,8 @@ export async function createDurableService({
       result = { ok: false, error: 'OPERATION_FAILED' };
     } finally {
       clearTimeout(timer);
+      clearInterval(beat);
+      await heartbeat;
       active.delete(work.guard.jobId);
     }
     // Do not catch an ambiguous DB commit as a failed media operation.
@@ -147,6 +161,11 @@ export async function createDurableService({
     cancel: translate(async (id) => {
       const result = await db.cancel(id);
       active.get(id)?.abort();
+      return result;
+    }),
+    transferControl: translate(async (id, action, version) => {
+      const result = await db.transferControl(id, action, version);
+      if (action === 'pause') active.get(id)?.abort();
       return result;
     }),
     asset: translate(async (id) => {

@@ -1,6 +1,6 @@
 // Buffered processing/preview and streamed direct transfer have distinct limits.
 export const MAX_MEDIA_BYTES = 33_554_432;
-export const MAX_TRANSFER_BYTES = 134_217_728;
+export const MAX_TRANSFER_BYTES = 2_147_483_648;
 const MAX_MOVIE_METADATA = 4_194_304;
 const LIMIT = MAX_MEDIA_BYTES;
 function boxes(buffer, start, end) {

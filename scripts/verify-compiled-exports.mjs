@@ -118,7 +118,9 @@ const registry = await import('@udm/extractors');
 assert.deepEqual(Object.keys(registry), [
   'archiveRegistration',
   'createExtractorRegistry',
+  'framatubeRegistration',
   'nasaRegistration',
+  'parseFramatubeVideo',
 ]);
 assert.equal(registry.archiveRegistration.metadata.id, 'internet-archive');
 assert.equal(registry.nasaRegistration.metadata.id, 'nasa-media');

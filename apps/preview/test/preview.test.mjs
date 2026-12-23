@@ -80,6 +80,22 @@ test('loopback HTTP UI and one-time session; host, origin and credentials checke
     assert.equal((await call('/preview-api/pair', 'POST', { code: 'wrong' })).status, 401);
     await pair();
     assert.equal((await call('/preview-api/jobs')).status, 200);
+    const job = '12345678-1234-4abc-8abc-123456789abc';
+    assert.equal(
+      (await call(`/preview-api/jobs/${job}/pause`, 'POST', { version: '1' })).status,
+      409,
+    );
+    assert.equal(
+      (
+        await call(
+          `/preview-api/jobs/${job}/resume`,
+          'POST',
+          { version: '1' },
+          { headers: { origin: 'https://evil.example' } },
+        )
+      ).status,
+      403,
+    );
     assert.equal(
       (
         await call(

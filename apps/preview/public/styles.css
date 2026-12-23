@@ -66,3 +66,4 @@ footer { font-size: 12px; color: var(--muted); text-align: center; padding: 20px
   .formats { grid-template-columns: 1fr; }
   .actions { width: 100%; }
 }
+.transfer-progress { display: block; width: min(100%, 320px); height: 8px; margin: 8px 0; accent-color: var(--cyan); }

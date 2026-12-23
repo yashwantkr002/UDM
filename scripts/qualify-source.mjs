@@ -9,8 +9,13 @@ import { createSpool } from '../apps/preview/src/spool.mjs';
 
 let directory;
 const controller = new AbortController();
-const timer = setTimeout(() => controller.abort(), 45000);
+let timer;
 try {
+  const timeoutText = process.env.UDM_QUALIFY_TIMEOUT_MS ?? '45000';
+  if (!/^[1-9][0-9]{0,6}$/.test(timeoutText)) throw new Error('QUALIFICATION_TIMEOUT');
+  const timeout = Number(timeoutText);
+  if (timeout < 1000 || timeout > 900000) throw new Error('QUALIFICATION_TIMEOUT');
+  timer = setTimeout(() => controller.abort(), timeout);
   const url = process.env.UDM_QUALIFY_URL;
   const requestedHeight = process.env.UDM_QUALIFY_HEIGHT;
   if (requestedHeight !== undefined && !/^[1-9][0-9]{0,4}$/.test(requestedHeight))
@@ -38,7 +43,7 @@ try {
   const operation = {
     operationId: randomUUID(),
     startedAt: new Date().toISOString(),
-    deadlineAt: new Date(Date.now() + 45000).toISOString(),
+    deadlineAt: new Date(Date.now() + timeout).toISOString(),
   };
   const inspected = await service.inspect(url, operation, controller.signal);
   if (!inspected.ok) {

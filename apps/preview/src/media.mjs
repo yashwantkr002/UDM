@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { ok, err } from '@udm/contracts';
 import { analyzeUrl, createMediaRouter, ExtractionScope, extractionFailure } from '@udm/core';
-import { createExtractorRegistry, nasaRegistration, archiveRegistration } from '@udm/extractors';
+import {
+  createExtractorRegistry,
+  nasaRegistration,
+  archiveRegistration,
+  framatubeRegistration,
+  parseFramatubeVideo,
+} from '@udm/extractors';
 import { createOwnedBrowser, DYNAMIC_DEMO_URL } from '@udm/browser-engine';
 import {
   probeMp4,
@@ -156,35 +162,48 @@ function sitePolicy(sites) {
     )
       throw new Error('Invalid site policy');
     const page = exactHttps(entry.url);
-    const id = /^\/details\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})$/.exec(page.pathname)?.[1];
+    const framatube = page.origin === 'https://framatube.org';
+    const id = (
+      framatube
+        ? /^\/videos\/watch\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/
+        : /^\/details\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})$/
+    ).exec(page.pathname)?.[1];
     if (
       !id ||
       page.querySuffix ||
       policies.has(entry.url) ||
-      !['https://archive.org', 'https://images.nasa.gov'].includes(page.origin)
+      !['https://archive.org', 'https://images.nasa.gov', 'https://framatube.org'].includes(
+        page.origin,
+      )
     )
       throw new Error('Invalid site page');
     const nasa = page.hostname === 'images.nasa.gov';
-    const metadataUrl = nasa
-      ? `https://images-api.nasa.gov/asset/${id}`
-      : `https://archive.org/metadata/${id}`;
+    const metadataUrl = framatube
+      ? `https://framatube.org/api/v1/videos/${id}`
+      : nasa
+        ? `https://images-api.nasa.gov/asset/${id}`
+        : `https://archive.org/metadata/${id}`;
     const mediaUrls = new Set();
     for (const url of entry.mediaUrls) {
       const file = exactHttps(url);
       if (
         file.querySuffix ||
         !file.pathname.toLowerCase().endsWith('.mp4') ||
-        (nasa
-          ? file.origin !== 'https://images-assets.nasa.gov' ||
-            !file.pathname.startsWith(`/video/${id}/`)
-          : file.effectivePort !== 443 ||
-            !/^ia[0-9]+\.us\.archive\.org$/.test(file.hostname) ||
-            !new RegExp(`^/[0-9]+/items/${id}/`).test(file.pathname))
+        (framatube
+          ? !/^https:\/\/framatube\.org\/static\/(?:webseed|web-videos)\/[A-Za-z0-9_-]+\.mp4$/.test(
+              url,
+            )
+          : nasa
+            ? file.origin !== 'https://images-assets.nasa.gov' ||
+              !file.pathname.startsWith(`/video/${id}/`)
+            : file.effectivePort !== 443 ||
+              !/^ia[0-9]+\.us\.archive\.org$/.test(file.hostname) ||
+              !new RegExp(`^/[0-9]+/items/${id}/`).test(file.pathname))
       )
         throw new Error('Invalid site media URL');
       mediaUrls.add(url);
     }
-    policies.set(entry.url, { metadataUrl, mediaUrls });
+    policies.set(entry.url, { metadataUrl, mediaUrls, framatube, id });
   }
   return policies;
 }
@@ -301,7 +320,13 @@ export function createMediaService(
         }),
       )
     : undefined;
-  const registrations = [registration, dynamicRegistration, nasaRegistration, archiveRegistration];
+  const registrations = [
+    registration,
+    dynamicRegistration,
+    nasaRegistration,
+    archiveRegistration,
+    framatubeRegistration,
+  ];
   const registry = value(
     createExtractorRegistry(registrations, {
       revision: 1,
@@ -341,7 +366,7 @@ export function createMediaService(
     return ok(Buffer.from(body));
   };
   // Unlike the bounded legacy download API, range inspection only retains box
-  // headers and a bounded moov payload, even for a 128 MiB representation.
+  // headers and a bounded moov payload, even for a 2 GiB representation.
   const inspectResource = async (source, kind, operation, signal, guard) => {
     if (!reader) return failure('UNSUPPORTED_SOURCE');
     const response = await reader.read(source, operation, signal, guard);
@@ -461,14 +486,35 @@ export function createMediaService(
   const demoBytes = (source) =>
     demo.has(source) ? ok(demo.get(source).buffer) : failure('UNSUPPORTED_SOURCE');
 
+  const refreshSitePermission = async (source, operation, signal) => {
+    const matching = [...policies.values()].filter((p) => p.framatube && p.mediaUrls.has(source));
+    if (!matching.length) return ok(undefined);
+    if (matching.length !== 1 || !reader || signal.aborted) return failure('POLICY_DENIED');
+    const policy = matching[0];
+    const response = await reader.read(policy.metadataUrl, operation, signal);
+    if (!response.ok) return response;
+    if (
+      response.value.status !== 200 ||
+      response.value.contentType?.split(';')[0]?.trim().toLowerCase() !== 'application/json'
+    )
+      return failure('POLICY_DENIED');
+    const media = parseFramatubeVideo(policy.id, response.value.body);
+    return media?.formats.some((f) => f.source.type === 'direct' && f.source.url === source)
+      ? ok(undefined)
+      : failure('POLICY_DENIED');
+  };
   const download = (selection, operation, signal) =>
-    downloadVerified(selection, operation, signal, (source, kind, context, cancellation) => {
+    downloadVerified(selection, operation, signal, async (source, kind, context, cancellation) => {
       if (kind === 'demo') return demoBytes(source);
       if (
         !(kind === 'site' ? siteMedia : directUrls).has(source) &&
         !(kind === 'direct' && streamPolicies.get(source)?.parent)
       )
         return failure('POLICY_DENIED');
+      if (kind === 'site') {
+        const refreshed = await refreshSitePermission(source, context, cancellation);
+        if (!refreshed.ok) return refreshed;
+      }
       return (streamPolicies.has(source) ? streamRead : read)(source, context, cancellation);
     });
 
@@ -621,6 +667,10 @@ export function createMediaService(
           !reader?.readRange
         )
           return failure('POLICY_DENIED');
+        if (selection.kind === 'site') {
+          const refreshed = await refreshSitePermission(selection.source, operation, signal);
+          if (!refreshed.ok) return refreshed;
+        }
         return downloadRangedTo(
           selection,
           operation,

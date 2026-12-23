@@ -183,7 +183,7 @@ export function exchange(
             if (
               start !== range.start ||
               total < 1 ||
-              total > 134_217_728 ||
+              total > 2_147_483_648 ||
               end !== Math.min(range.end, total - 1) ||
               end < start ||
               end - start + 1 > budget.body

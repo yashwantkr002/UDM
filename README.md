@@ -48,3 +48,7 @@ see [Local checkpoint and recovery guide](docs/foundation/LOCAL-CHECKPOINT-CANDI
 
 For the 128 MiB durable MP4, approved HLS variants and split DASH candidate,
 see [Expanded bounded media guide](docs/foundation/EXPANDED-MEDIA-CANDIDATE.md).
+
+For durable 2 GiB transfer, persisted pause/resume and bounded retry, committed
+progress and dedicated Framatube routing, see
+[Transfer controls candidate](docs/foundation/TRANSFER-CONTROLS-CANDIDATE.md).
