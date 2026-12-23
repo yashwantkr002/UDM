@@ -1,16 +1,16 @@
 # ADR-008 — Job transactions, worker ownership and controls
 
-**Proposed on 2026-12-23 IST. Owner review pending.** CR-003, CR-027 and CR-028 remain open. This document proposes eight decisions. It changes no approved rule, migration or endpoint.
+**Approved and locked on 2026-12-23 IST.** The project owner approved ADR-008, CR-003, CR-027, CR-028 and F03-AD-001 through F03-AD-008 at reviewed commit [8f5593c7](https://github.com/yashwantkr002/UDM/commit/8f5593c7dfe8c28b877f3b164d3f4a2e357f60a3). This is a design decision. It changes no approved rule, migration or endpoint.
 
 ## Problem
 
 The [job graph](../lld/LLD-v1.0.md#job-state-machine) has no transition from running to queued. A successful stage must be able to give work to a different worker without consuming a retry or rewinding job status. A worker may also resume after losing its lease. Its old writes must fail even if the job still says running.
 
-The alternative of making the queue responsible for status leaves a gap between committing a database update and sending the next message. Using retry_wait for every successful handoff would conflate success and failure. The proposed design uses a durable handoff marker with the existing status graph.
+The alternative of making the queue responsible for status leaves a gap between committing a database update and sending the next message. Using retry_wait for every successful handoff would conflate success and failure. The approved design uses a durable handoff marker with the existing status graph.
 
-## Decisions requested
+## Locked decisions
 
-| ID | Proposed contract | Primary rules |
+| ID | Locked contract | Primary rules |
 | --- | --- | --- |
 | F03-AD-001 | Job Management alone changes job status, stage, generation, version and fence. PostgreSQL holds the authoritative state. Engines return observations. | AR-192, AR-195–202, AR-258–261 |
 | F03-AD-002 | Core defines a transaction port. The adapter binds module-owned application operations to one database transaction. The application never receives Prisma or another module's repository. | AR-014–018, AR-239, AR-241, AR-275–279 |
@@ -37,13 +37,13 @@ Core defines `UnitOfWork.run<T>(work: (operations: TransactionOperations) => Pro
 
 Use the locked Read Committed default. Serialize locks in one order for every operation that touches the relevant rows. Start with owner authorization and idempotency, then jobs ordered by UUID, lease and attempt, budget and resource scopes in canonical order, then append event, audit and outbox records. Recheck authoritative predicates after acquiring locks. Reserve capacity through a public operation. External calls, queue publication, file writes and media work run outside transactions. Limit deadlock or serialization retries to three total transaction attempts within the original deadline. After an ambiguous commit outcome, use a fresh transaction to look up the durable idempotency or attempt result before repeating work. A lost commit acknowledgement alone cannot establish rollback.
 
-## Proposed storage contracts
+## Locked logical storage contracts
 
 - DB-010 jobs gains nullable `dispatch_generation BIGINT`. A non-null value must equal the positive current generation. It is admitted only for queued work or a running job between workers. The claim clears it under lock. A cross-table guard enforces exclusivity with DB-012. A queued initial job starts at version 1, generation 1 and fence 0. Increment version once per externally visible aggregate mutation. Heartbeat renewals do not change the public version. Keep generation and fence independent.
 - DB-011 retains a unique job and attempt-number pair and unique job and fence pair. DB-012 has at most one row per job. Bind its owner, job, attempt, generation, worker and fence to the matching DB-011 identity with a composite foreign key. Each successful claim increments the persistent fence, including a recovery claim. Deleting a lease never resets it.
 - DB-014 records command identity, authorized owner, generation and requested action. DB-015 uses unique job and sequence, allocated under the job lock. DB-016 tracks failed or abandoned tries by stage. DB-022 has a unique owner, operation and key. DB-023 uses an immutable event UUID and a unique logical dispatch identity for the job, stage and generation. Re-delivery reuses that identity. The queue payload is limited to schema version 1, eventId, jobId, stage and generation as decimal text for the counter. No URL, token, user input or media payload may enter it.
 - Compare claim eligibility using the database clock at the point of mutation. The domain receives that instant as data. A valid lease requires `expires_at > now`. Equality is expired. Cap renewal at the operation deadline. Guard every attempt-owned state change by owner, job, attempt, worker, generation, fence, stage, live lease, expected status and version. A zero-row update stops the entire write set. On a control-driven version change reload the command and use its allowed acknowledgement path. Never retry an old success with a newer version.
-- Proposed fields refine existing logical tables. Exact DDL, composite unique keys, timeouts and query plans require subsequent review and real PostgreSQL tests. No schema application is authorized by this proposal.
+- These fields refine existing logical tables. Exact DDL, composite unique keys, timeouts and query plans require subsequent review and real PostgreSQL tests. No schema application is authorized by this proposal.
 
 ## Execution and race rules
 
@@ -69,6 +69,6 @@ For API-015–018, authenticate and recheck ownership first. Only an authorized 
 
 ## Consequences and reversal
 
-The extra marker makes a handoff visible to the reconciler and keeps job status stable across workers. It also requires a pending-dispatch index and consistent lock ordering. Rejecting this proposal leaves the approved LLD and all 32 logical tables unchanged. Future rollout must use additive migrations, deploy compatible readers before writers and drain outstanding generations before disabling the new claim path. Preserve event, attempt and fence history. Never reset the database for rollback.
+The extra marker makes a handoff visible to the reconciler and keeps job status stable across workers. It also requires a pending-dispatch index and consistent lock ordering. The approved LLD and all 32 logical table identities remain unchanged. Future rollout must use additive migrations, deploy compatible readers before writers and drain outstanding generations before disabling the new claim path. Preserve event, attempt and fence history. Never reset the database for rollback.
 
 The race and fault cases in the [F03.01 review](../foundation/F03-DESIGN-ACCEPTANCE.md) are required evidence for dependent implementation. Approval of this ADR alone cannot qualify a runtime, release a public API, enable real downloads or close the other seven F03 change requests.

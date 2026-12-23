@@ -1,5 +1,5 @@
 # Architecture decision record index
-The locked decision register is ../MASTER-TRACKER.md. The 28 tracked consolidation items are in CONSOLIDATION-REVIEW.md. Five consolidation CRs are approved and locked. 23 design items remain open, including the three under review in ADR-008. ADR-004 and ADR-005 document foundation policies. CR-023 F01-scope validation accepted, later phase-specific review mandatory.
+The locked decision register is ../MASTER-TRACKER.md. The 28 tracked consolidation items are in CONSOLIDATION-REVIEW.md. Eight consolidation CRs are approved and locked. 20 design items remain open. ADR-004 and ADR-005 document foundation policies. CR-023 F01-scope validation accepted, later phase-specific review mandatory.
 
 | ADR | Related CR | Status | Evidence |
 |---|---|---|---|
@@ -10,7 +10,7 @@ The locked decision register is ../MASTER-TRACKER.md. The 28 tracked consolidati
 | [ADR-005](ADR-005-MAIN-BRANCH-PROTECTION.md) | F01-AD-004 | Approved / Locked | Active effective rules and empty bypass verified; final CI and PR integration tracked separately |
 | [ADR-006](ADR-006-URL-AND-SCOPED-PORT-CONTRACTS.md) | CR-002 | Approved / Locked | F02 controlled integration passed. F05 browser isolation pending. |
 | [ADR-007](ADR-007-NETWORK-DESTINATION-SECURITY.md) | CR-007 | Approved / Locked | F02 controlled network tests passed. Deployment egress qualification pending. |
-| [ADR-008](ADR-008-JOB-TRANSACTIONS-AND-FENCING.md) | CR-003, CR-027, CR-028 | Proposed | [F03.01 decisions and verification plan](../foundation/F03-DESIGN-ACCEPTANCE.md) |
+| [ADR-008](ADR-008-JOB-TRANSACTIONS-AND-FENCING.md) | CR-003, CR-027, CR-028 | Approved / Locked | Owner approval 2026-12-23 IST. [F03.01 decisions and verification plan](../foundation/F03-DESIGN-ACCEPTANCE.md) |
 
  For each approved CR, create ADR-NNN with:
 - status, date, owner, related CR and impacted prior decisions/rules;

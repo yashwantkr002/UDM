@@ -1,10 +1,10 @@
 # F03.01 — Persistence and job control review
 
-**Started 2026-12-23 IST. Design proposals await owner approval.** F02 merged through [PR #2](https://github.com/yashwantkr002/UDM/pull/2) at [601ceab](https://github.com/yashwantkr002/UDM/commit/601ceab1092981e2fc1a9dba463ea477bcd79902). [Post-merge CI 51239721974](https://github.com/yashwantkr002/UDM/actions/runs/51239721974) passed on both required runners with 233 compiled tests and the same 233 source tests per runner. Deployment egress, live site access and real transfers remain gated.
+**Group A approved and locked on 2026-12-23 IST. F03.02 in progress.** F02 merged through [PR #2](https://github.com/yashwantkr002/UDM/pull/2) at [601ceab](https://github.com/yashwantkr002/UDM/commit/601ceab1092981e2fc1a9dba463ea477bcd79902). [Post-merge CI 51239721974](https://github.com/yashwantkr002/UDM/actions/runs/51239721974) passed on both required runners with 233 compiled tests and the same 233 source tests per runner. Deployment egress, live site access and real transfers remain gated.
 
-## Decision requested first
+## Approved first group
 
-Review [ADR-008](../adr/ADR-008-JOB-TRANSACTIONS-AND-FENCING.md) together with CR-003, CR-027 and CR-028. The decision is whether one application service should serialize job transitions, use a transaction port across module owners and distinguish worker handoff from retry, pause and cancellation. F03-AD-001 through F03-AD-008 are proposed additions. No existing decision or rule has been relabeled.
+The owner approved [ADR-008](../adr/ADR-008-JOB-TRANSACTIONS-AND-FENCING.md), CR-003, CR-027 and CR-028 together with F03-AD-001 through F03-AD-008. One application service serializes job transitions through a transaction port. The seven items in groups B–D remain open. No existing decision or rule has been relabeled.
 
 An example shows why this comes first. A worker hands off a verified stage and loses its queue acknowledgement. A replacement starts the next stage. The first worker then wakes up and reports success. The old result must be rejected by the database even if both workers saw the same running status. The proposed design uses a generation to reject stale messages and a fence to reject stale writes.
 
@@ -12,11 +12,11 @@ An example shows why this comes first. A worker hands off a verified stage and l
 
 The [consolidation register](../adr/CONSOLIDATION-REVIEW.md) sets each item below to P0 for its dependent work. The groups below describe review order. They do not require all ten to close before any independent work begins.
 
-| Group | Open CR | Decision still needed | First affected boundary and proof |
+| Group | CR | Decision area | First affected boundary and proof |
 | --- | --- | --- | --- |
-| A | CR-003 | Transition authority, job version, attempt, lease and handoff | DB-010–016, DB-023–024. Exercise duplicate claims and stale writers. |
-| A | CR-027 | One application transaction with module ownership | DB-022–025. Roll back a failed use case and verify no partial writes or private repository imports. |
-| A | CR-028 | Pause, cancel, retry, lost worker and shutdown precedence | API-015–018. Race stop requests with publication and exercise shutdown recovery. |
+| A (locked) | CR-003 | Transition authority, job version, attempt, lease and handoff | DB-010–016, DB-023–024. Exercise duplicate claims and stale writers. |
+| A (locked) | CR-027 | One application transaction with module ownership | DB-022–025. Roll back a failed use case and verify no partial writes or private repository imports. |
+| A (locked) | CR-028 | Pause, cancel, retry, lost worker and shutdown precedence | API-015–018. Race stop requests with publication and exercise shutdown recovery. |
 | B | CR-011 | Account to owner mapping, session and credential lifecycle, hosted administrator MFA and recovery | DB-001, DB-026–032 and API-041–053. Prove ownership and revocation. The 53 routes do not yet include hosted MFA provisioning. |
 | B | CR-015 | Encrypted input and source references, key lifecycle, expiry and cleanup | DB-004, DB-007, DB-009. Check reauthorization, restart, rotation and redaction. |
 | B | CR-025 | Retention by data class with backup and deletion behavior | DB-013, DB-019–025 and identity data. Test active references and idempotent purge. Preserve provisional LLD defaults until reviewed. |
@@ -38,9 +38,9 @@ Run `npm run f03:verify` from the repository root. It requires Node and the chec
 
 | Step | Work and entry condition | Exit evidence |
 | --- | --- | --- |
-| F03.01 | Catalog integrity, design review, infrastructure prerequisites | Baseline CI and owner disposition of group A |
+| F03.01 | Catalog integrity, design review, infrastructure prerequisites | [Baseline CI passed](https://github.com/yashwantkr002/UDM/actions/runs/51241104428). Owner approved group A. |
 | F03.02 | Qualify the F03 toolchain under ADR-002. This is independent of the product schema. | Record exact versions and lockfile, clean installation, disposable PostgreSQL and Redis checks, Prisma migration and client smoke tests, BullMQ enqueue, redelivery and restart evidence |
-| F03.03 | After group A approval, implement pure job state, command and transaction ports with injected time and IDs | Deterministic transition, replay, race and module-boundary tests. No live adapter claim |
+| F03.03 | Implement pure job state, command and transaction ports with injected time and IDs | Deterministic transition, replay, race and module-boundary tests. No live adapter claim |
 | F03.04 | After B and relevant C decisions, review physical schema and additive migrations, then implement owner, job, inspection and capacity integrity | Real PostgreSQL composite ownership, constraints, transaction rollback, locking, empty database and upgrade tests |
 | F03.05 | Integrate queue, outbox, leases and fenced recovery using the qualified adapters | Independent workers, duplicate delivery, lost acknowledgement, crash and cleanup evidence |
 | F03.06 | Complete approved scoped authentication, inspection and job command contracts with group D | Runtime validators, OpenAPI consistency, authorization, idempotency, session and redaction tests |
