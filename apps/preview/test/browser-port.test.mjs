@@ -37,10 +37,17 @@ test('private browser protocol is bounded, owned-page only and fails on malforme
                   callback();
                   if (command.method === 'Browser.close') return;
                   let result = {};
-                  if (command.method === 'Target.createTarget') result = { targetId: 'owned' };
+                  if (command.method === 'Target.createTarget') {
+                    assert.match(command.params.url, /^data:text\/html;base64,/);
+                    const document = Buffer.from(
+                      command.params.url.split(',')[1],
+                      'base64',
+                    ).toString('utf8');
+                    assert.match(document, /Content-Security-Policy/);
+                    assert.match(document, /udm-ready/);
+                    result = { targetId: 'owned' };
+                  }
                   if (command.method === 'Target.attachToTarget') result = { sessionId: 'scope' };
-                  if (command.method === 'Page.navigate')
-                    assert.match(command.params.url, /^file:\/\/.*\/owned\.html$/);
                   if (command.method === 'DOM.getDocument') result = { root: { nodeId: 1 } };
                   if (command.method === 'DOM.querySelector') {
                     assert.equal(command.params.selector, '#udm-ready');
@@ -85,7 +92,6 @@ test('private browser protocol is bounded, owned-page only and fails on malforme
         'Browser.getVersion',
         'Target.createTarget',
         'Target.attachToTarget',
-        'Page.navigate',
         'DOM.getDocument',
         'DOM.querySelector',
         'DOM.getOuterHTML',

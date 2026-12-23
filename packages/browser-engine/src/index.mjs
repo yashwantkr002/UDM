@@ -1,8 +1,7 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, isAbsolute } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { ok } from '@udm/contracts';
 import { extractionFailure } from '@udm/core';
 
@@ -79,8 +78,6 @@ export function createOwnedBrowser({
       let navigated = false;
       try {
         directory = await mkdtemp(join(tmpdir(), 'udm-browser-'));
-        const filename = join(directory, 'owned.html');
-        await writeFile(filename, html, { mode: 0o600, flag: 'wx' });
         if (!live()) return denied();
         const navigate = async (url) => {
           if (navigated || !live() || url !== DYNAMIC_DEMO_URL) return denied();
@@ -211,18 +208,15 @@ export function createOwnedBrowser({
                 try {
                   await command('Browser.getVersion');
                   phase = 'TARGET';
-                  const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
+                  // Use an inert, self-contained owned document rather than waiting
+                  // for operating-system file navigation or a network resource.
+                  const { targetId } = await command('Target.createTarget', {
+                    url: `data:text/html;base64,${Buffer.from(html).toString('base64')}`,
+                  });
                   const { sessionId } = await command('Target.attachToTarget', {
                     targetId,
                     flatten: true,
                   });
-                  phase = 'NAVIGATE';
-                  const navigation = await command(
-                    'Page.navigate',
-                    { url: pathToFileURL(filename).href },
-                    sessionId,
-                  );
-                  if (navigation.errorText) throw new Error('Owned navigation failed');
                   phase = 'OBSERVATION';
                   // DOM commands, not arbitrary script evaluation. A single
                   // fixed selector identifies the project-owned readiness marker.

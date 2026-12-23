@@ -19,7 +19,7 @@ Test-Path $env:UDM_BROWSER_EXECUTABLE
 npm run local:start
 ```
 
-If the path is not present use your actual installed Chrome/Edge path. The browser executes only a project-owned file, with a disposable profile, no user page script, bounded private DevTools pipes (no TCP debugging listener), fixed DOM commands, and restricted environment without app credentials. The browser observation crosses a scoped readiness/observation port, not arbitrary JavaScript evaluation. Sandbox is not disabled. Browser egress enforcement and process-tree quiescence for arbitrary third-party pages are not qualified; remote page navigation remains disabled.
+If the path is not present use your actual installed Chrome/Edge path. The browser executes only a project-owned, self-contained document, with a disposable profile, no user page script, bounded private DevTools pipes (no TCP debugging listener), fixed DOM commands, and restricted environment without app credentials. The browser observation crosses a scoped readiness/observation port, not arbitrary JavaScript evaluation. Sandbox is not disabled. Browser egress enforcement and process-tree quiescence for arbitrary third-party pages are not qualified; remote page navigation remains disabled.
 
 ## Dedicated site adapters
 
@@ -46,3 +46,5 @@ Use real item identifiers and exact canonical HTTPS asset URL(s) from the site's
 Local tests exercise actual bundled binaries, both real-site API shapes with controlled responses, no unapproved asset request, revoked route guards, dynamic port scope, wrong bytes, previous preview regressions, source coverage and architecture. Hosted Linux runs a disposable PostgreSQL/BullMQ test with site selection persistence. Installed Chromium smoke runs on Linux and Windows; protocol fixtures check the owned-page command allowlist, fragmented frames and malformed-frame failure independently. Actual host browser support is qualified only if those smoke checks pass. Windows native database installation and live third-party source downloads remain unqualified. Scope excludes DRM/encryption, HLS/DASH, transport streaming beyond 8 MiB, remote account auth, production browser sandbox, large-scale extraction and native clients.
 
 Qualification history: [CI 51345385750](https://github.com/yashwantkr002/UDM/actions/runs/51345385750) passed Linux database migration/restart/durable integration, but the headless DOM-dump browser timed out. The browser adapter now uses bounded private debugger pipes, preserves Chromium sandboxing, and reports only phase-specific fixed diagnostic codes. Browser qualification is not assumed until actual CI succeeds.
+
+[CI 51346377642](https://github.com/yashwantkr002/UDM/actions/runs/51346377642) reached the private DevTools target successfully but timed out on file navigation on Linux. The owned document now uses a fixed data URL, not filesystem navigation.
