@@ -13,7 +13,9 @@ const operation = () => ({
 });
 
 test('private browser protocol is bounded, owned-page only and fails on malformed frames', async () => {
-  for (const malformed of [false, true]) {
+  for (const mode of ['success', 'malformed', 'transient']) {
+    const malformed = mode === 'malformed';
+    let transient = mode === 'transient';
     const methods = [];
     const diagnostics = [];
     const media = createMediaService(
@@ -49,6 +51,13 @@ test('private browser protocol is bounded, owned-page only and fails on malforme
                   }
                   if (command.method === 'Target.attachToTarget') result = { sessionId: 'scope' };
                   if (command.method === 'DOM.getDocument') result = { root: { nodeId: 1 } };
+                  if (command.method === 'DOM.querySelector' && transient) {
+                    transient = false;
+                    output.write(
+                      `${JSON.stringify({ id: command.id, error: { code: -32000 } })}\0`,
+                    );
+                    return;
+                  }
                   if (command.method === 'DOM.querySelector') {
                     assert.equal(command.params.selector, '#udm-ready');
                     result = { nodeId: 2 };
@@ -94,6 +103,7 @@ test('private browser protocol is bounded, owned-page only and fails on malforme
         'Target.attachToTarget',
         'DOM.getDocument',
         'DOM.querySelector',
+        ...(mode === 'transient' ? ['DOM.getDocument', 'DOM.querySelector'] : []),
         'DOM.getOuterHTML',
         'Browser.close',
       ]);

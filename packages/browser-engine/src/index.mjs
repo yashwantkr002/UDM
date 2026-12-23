@@ -156,7 +156,7 @@ export function createOwnedBrowser({
                     decline(new Error('Browser command limit'));
                     return;
                   }
-                  requests.set(id, { resolve: accept, reject: decline });
+                  requests.set(id, { resolve: accept, reject: decline, method });
                   input.write(
                     `${JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) })}\0`,
                     (error) => {
@@ -182,7 +182,7 @@ export function createOwnedBrowser({
                     const request = requests.get(message?.id);
                     if (!request) continue;
                     requests.delete(message.id);
-                    if (message.error) request.reject(new Error('Browser command failed'));
+                    if (message.error) request.reject(new Error(request.method));
                     else request.resolve(message.result);
                   } catch {
                     fail('BROWSER_PROTOCOL_INVALID');
@@ -221,30 +221,48 @@ export function createOwnedBrowser({
                   // DOM commands, not arbitrary script evaluation. A single
                   // fixed selector identifies the project-owned readiness marker.
                   for (let attempt = 0; attempt < 15; attempt++) {
-                    const { root } = await command('DOM.getDocument', { depth: 0 }, sessionId);
-                    const { nodeId } = await command(
-                      'DOM.querySelector',
-                      { nodeId: root.nodeId, selector: '#udm-ready' },
-                      sessionId,
-                    );
-                    if (nodeId) {
-                      const { outerHTML } = await command(
-                        'DOM.getOuterHTML',
-                        { nodeId },
+                    if (done || !live()) throw new Error('Browser revoked');
+                    try {
+                      const { root } = await command('DOM.getDocument', { depth: 0 }, sessionId);
+                      const { nodeId } = await command(
+                        'DOM.querySelector',
+                        { nodeId: root.nodeId, selector: '#udm-ready' },
                         sessionId,
                       );
-                      const payload = /^<pre id="udm-ready">([A-Za-z0-9+/=]{1,8192})<\/pre>$/.exec(
-                        outerHTML,
-                      )?.[1];
-                      if (!payload || !live()) throw new Error('Invalid observation');
-                      // Request clean shutdown before disposing this isolated profile.
-                      // No response is required from Browser.close itself.
-                      input.write(`${JSON.stringify({ id: ++id, method: 'Browser.close' })}\0`);
-                      done = true;
-                      cancelPending = undefined;
-                      clearTimeout(timer);
-                      resolve(Buffer.from(payload, 'base64').toString('utf8'));
-                      return;
+                      if (nodeId) {
+                        const { outerHTML } = await command(
+                          'DOM.getOuterHTML',
+                          { nodeId },
+                          sessionId,
+                        );
+                        const payload =
+                          /^<pre id="udm-ready">([A-Za-z0-9+/=]{1,8192})<\/pre>$/.exec(
+                            outerHTML,
+                          )?.[1];
+                        if (!payload || !live()) throw new Error('INVALID_OWNED_OBSERVATION');
+                        input.write(`${JSON.stringify({ id: ++id, method: 'Browser.close' })}\0`);
+                        done = true;
+                        cancelPending = undefined;
+                        clearTimeout(timer);
+                        resolve(Buffer.from(payload, 'base64').toString('utf8'));
+                        return;
+                      }
+                    } catch (error) {
+                      // A new data document can replace the initial document/node
+                      // between read-only DOM commands. Retry only these exact
+                      // probe commands, never navigation or an invalid payload.
+                      if (
+                        done ||
+                        !live() ||
+                        !['DOM.getDocument', 'DOM.querySelector', 'DOM.getOuterHTML'].includes(
+                          error.message,
+                        )
+                      )
+                        throw error;
+                      if (attempt === 14) {
+                        fail(`BROWSER_DOM_UNAVAILABLE_${error.message.split('.')[1]}`);
+                        return;
+                      }
                     }
                     await new Promise((ready) => setTimeout(ready, 100));
                   }
