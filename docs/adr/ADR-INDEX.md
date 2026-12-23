@@ -1,15 +1,16 @@
 # Architecture decision record index
-The locked decision register is ../MASTER-TRACKER.md. The 28 tracked consolidation items are in CONSOLIDATION-REVIEW.md. Three consolidation CRs are approved and locked (25 design items open); ADR-004 adds three separately approved foundation policies. CR-023 F01-scope validation accepted, later phase-specific review mandatory.
+The locked decision register is ../MASTER-TRACKER.md. The 28 tracked consolidation items are in CONSOLIDATION-REVIEW.md. Five consolidation CRs are approved and locked. 23 design items remain open, including the three under review in ADR-008. ADR-004 and ADR-005 document foundation policies. CR-023 F01-scope validation accepted, later phase-specific review mandatory.
 
 | ADR | Related CR | Status | Evidence |
 |---|---|---|---|
-| [ADR-001](ADR-001-DIRECT-MEDIA-ROUTING.md) | CR-001 | Approved / Locked | Implementation and verification planned |
+| [ADR-001](ADR-001-DIRECT-MEDIA-ROUTING.md) | CR-001 | Approved / Locked | F02 controlled routing passed. F04 transfer pending. |
 | [ADR-002](ADR-002-STAGED-TOOLCHAIN-QUALIFICATION.md) | CR-018 | Approved / Locked | F01 toolchain verified; mandatory later phase qualifications |
 | [ADR-003](ADR-003-VERSIONED-REGRESSION-CATALOG.md) | CR-023 | Approved / Locked | Catalog and pinned CI structural gate verified; F01-scope review accepted under ADR-004 |
 | [ADR-004](ADR-004-FOUNDATION-ACCEPTANCE-POLICY.md) | F01-AD-001/002/003 | Approved / Locked | Scoped coverage, retention and phased review qualified; merge separate |
 | [ADR-005](ADR-005-MAIN-BRANCH-PROTECTION.md) | F01-AD-004 | Approved / Locked | Active effective rules and empty bypass verified; final CI and PR integration tracked separately |
-| [ADR-006](ADR-006-URL-AND-SCOPED-PORT-CONTRACTS.md) | CR-002 | Approved / Locked | F02.01 design gate complete; F02/F05 implementation pending |
-| [ADR-007](ADR-007-NETWORK-DESTINATION-SECURITY.md) | CR-007 | Approved / Locked | F02.01 design gate complete; network and isolation proof pending |
+| [ADR-006](ADR-006-URL-AND-SCOPED-PORT-CONTRACTS.md) | CR-002 | Approved / Locked | F02 controlled integration passed. F05 browser isolation pending. |
+| [ADR-007](ADR-007-NETWORK-DESTINATION-SECURITY.md) | CR-007 | Approved / Locked | F02 controlled network tests passed. Deployment egress qualification pending. |
+| [ADR-008](ADR-008-JOB-TRANSACTIONS-AND-FENCING.md) | CR-003, CR-027, CR-028 | Proposed | [F03.01 decisions and verification plan](../foundation/F03-DESIGN-ACCEPTANCE.md) |
 
  For each approved CR, create ADR-NNN with:
 - status, date, owner, related CR and impacted prior decisions/rules;

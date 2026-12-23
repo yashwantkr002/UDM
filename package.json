@@ -20,6 +20,7 @@
     "build": "turbo run build --cache=local:rw",
     "typecheck": "turbo run typecheck --cache=local:rw",
     "types:verify": "npm run build && tsc --project tests/types/tsconfig.json && node scripts/verify-compiled-exports.mjs",
+    "f03:verify": "node scripts/verify-f03-baseline.mjs",
     "traceability:verify": "node scripts/verify-traceability.mjs",
     "architecture:verify": "npm run build && node scripts/verify-architecture.mjs",
     "test": "npm run test:unit",
