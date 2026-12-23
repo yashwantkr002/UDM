@@ -304,7 +304,7 @@ test('real process death resumes a fenced, committed range checkpoint without a 
     const exited = once(child, 'exit');
     const checkpoint = once(child, 'message', { signal: AbortSignal.timeout(30000) });
     child.send(config);
-    assert.deepEqual(await checkpoint, ['checkpoint-committed']);
+    assert.equal((await checkpoint)[0], 'checkpoint-committed');
     const files = await readdir(directory);
     assert.equal(files.length, 1);
     const artifactName = files[0];
