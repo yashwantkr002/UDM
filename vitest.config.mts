@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    include: ['packages/*/test/**/*.test.mts'],
+    include: ['packages/*/test/**/*.test.mts', 'tests/integration/**/*.test.mts'],
     environment: 'node',
     globals: false,
     isolate: true,

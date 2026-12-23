@@ -24,6 +24,7 @@ export interface ShortLinkPort {
 export interface RouteGuard {
   readonly purpose: 'site-page' | 'direct-inspection';
   allows(candidate: AnalyzedUrl): boolean;
+  onClose(revoke: () => void): void;
 }
 
 interface Route {
@@ -132,6 +133,9 @@ export function createMediaRouter<S extends SelectedSite>(
     const policy = compilePolicy(input, directory.registeredHosts);
     async function dispatch<T>(input: unknown, ports: InspectionPorts<S, T>): Promise<Outcome<T>> {
       let active = true;
+      const revocations = new Set<() => void>();
+      let timer: unknown;
+      let abort: (() => void) | undefined;
       try {
         const parsed = analyzeUrl(input);
         if (!parsed.ok) return parsed;
@@ -161,6 +165,10 @@ export function createMediaRouter<S extends SelectedSite>(
         const owner = selection?.extractor.metadata.id;
         const guard: RouteGuard = Object.freeze({
           purpose: selection ? 'site-page' : 'direct-inspection',
+          onClose(revoke: () => void) {
+            if (active) revocations.add(revoke);
+            else revoke();
+          },
           allows(candidate: AnalyzedUrl) {
             if (!active || signal.aborted || !(remaining() > 0)) return false;
             if (isLocalHostname(candidate.hostname)) return false;
@@ -177,10 +185,17 @@ export function createMediaRouter<S extends SelectedSite>(
           policyRevision: policy.revision,
         };
         if (signal.aborted) return deny('CANCELLED');
-        if (!(remaining() > 0)) return deny('DEADLINE_EXCEEDED');
-        const result = selection
-          ? await ports.site(Object.freeze({ ...route, selection }))
-          : await ports.direct(Object.freeze(route));
+        const ms = Math.ceil(remaining());
+        if (!(ms > 0) || ms > 2_147_483_647) return deny('DEADLINE_EXCEEDED');
+        const stopped = new Promise<Outcome<never>>((resolve) => {
+          abort = () => resolve(deny('CANCELLED'));
+          signal.addEventListener('abort', abort);
+          timer = setTimeout(() => resolve(deny('DEADLINE_EXCEEDED')), ms);
+        });
+        const inspection = selection
+          ? ports.site(Object.freeze({ ...route, selection }))
+          : ports.direct(Object.freeze(route));
+        const result = await Promise.race([stopped, inspection]);
         if (signal.aborted) return deny('CANCELLED');
         if (!(remaining() > 0)) return deny('DEADLINE_EXCEEDED');
         return result.ok ? result : sanitized(result.error.code, 'EXTRACTION_FAILED');
@@ -188,6 +203,17 @@ export function createMediaRouter<S extends SelectedSite>(
         return deny('NETWORK_FAILED');
       } finally {
         active = false;
+        clearTimeout(timer);
+        if (abort) ports.signal.removeEventListener('abort', abort);
+        // One broken cleanup hook must not leave other engine scopes live.
+        for (const revoke of revocations) {
+          try {
+            revoke();
+          } catch {
+            // The route guard is already closed.
+          }
+        }
+        revocations.clear();
       }
     }
     return ok(Object.freeze({ dispatch }));

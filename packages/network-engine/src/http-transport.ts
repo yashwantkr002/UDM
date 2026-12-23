@@ -33,6 +33,8 @@ export function createHttpTransport(
       return deny('POLICY_DENIED');
     }
 
+    if (guarded) guard?.onClose(authority.revoke);
+
     const request = async (candidate: unknown): Promise<Result<Exchange, NetworkPolicyFailure>> => {
       let options: Record<string, unknown> | undefined;
       try {

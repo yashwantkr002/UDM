@@ -129,6 +129,7 @@ function fixtureTransport(authority: AttemptAuthority, purpose: string, policy: 
   return createHttpTransport(authority, purpose, policy, {
     purpose: 'site-page',
     allows: () => true,
+    onClose() {},
   });
 }
 

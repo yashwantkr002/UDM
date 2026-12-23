@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
+const flowSource = 'tests/integration/f02-routing.test.mts';
 const decisionCounts = [6, 7, 10, 11, 12, 14, 15, 17, 19, 23, 27, 30, 30, 30, 35];
 const ruleCounts = [13, 11, 14, 15, 20, 24, 25, 33, 36, 46, 56, 59, 68, 50, 60];
 const pad = (value, width = 3) => String(value).padStart(width, '0');
@@ -179,10 +180,15 @@ function validate(baseline, matrix, catalog) {
           /^(?:FND-UNIT|UDM-R1-F02-URL|UDM-R1-F02-IP|UDM-R1-F02-DNS|UDM-R1-F02-SCOPE|UDM-R1-F02-GRANT|UDM-R1-F02-SDK|UDM-R1-F02-REG)-\d{3}$/.test(
             id,
           )) ||
-          (kind === 'integration' && /^UDM-R1-F02-(WIRE|HTTP|ROUTE)-\d{3}$/.test(id)) ||
+          (kind === 'integration' && /^UDM-R1-F02-(WIRE|HTTP|ROUTE|FLOW)-\d{3}$/.test(id)) ||
           (kind === 'architecture' && /^UDM-R1-FND-ARCH-\d{3}$/.test(id)),
         `Unsupported case ID or kind: ${id}`,
       );
+    }
+
+    if (id.startsWith('UDM-R1-F02-FLOW-')) {
+      assert.equal(scope, 'F02.08 controlled integration only', 'Invalid F02 integration scope');
+      if (status !== 'planned') assert.equal(source, flowSource);
     }
 
     if (id.startsWith('UDM-R1-F02-ROUTE-')) {
@@ -307,7 +313,9 @@ function validate(baseline, matrix, catalog) {
       assert.ok(
         /^packages\/(?:contracts|core|network-engine|extractor-sdk|extractors)\/test\/[a-z-]+\.test\.mts$/.test(
           source,
-        ) || source === 'scripts/verify-architecture.mjs',
+        ) ||
+          (source === flowSource && id.startsWith('UDM-R1-F02-FLOW-')) ||
+          source === 'scripts/verify-architecture.mjs',
         `Invalid evidence source: ${id}`,
       );
       const sourceText = read(source);
@@ -315,6 +323,12 @@ function validate(baseline, matrix, catalog) {
       passed++;
     }
   }
+
+  const flows = [...caseIndex.keys()].filter((id) => id.startsWith('UDM-R1-F02-FLOW-'));
+  const declarations = [...read(flowSource).matchAll(/test\(\s*'(UDM-R1-F02-FLOW-\d{3}) /g)];
+  const declared = declarations.map((match) => match[1]);
+  assert.equal(flows.length, 10, 'Incomplete F02 integration catalog');
+  assert.deepEqual(declared.sort(), flows.sort(), 'F02 integration test IDs differ from catalog');
 
   for (const [id] of baseline.rules) {
     assert.equal(caseIndex.get(`UDM-R1-${id}`)?.[1], 'rule-intent', `Missing rule intent: ${id}`);
@@ -481,5 +495,20 @@ reject(
     row[4] = 'live transfer verified';
   },
   /Invalid F02 routing scope/,
+);
+reject(
+  'unqualified egress claim in integration case',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-FLOW-001');
+    row[4] = 'production egress verified';
+  },
+  /Invalid F02 integration scope/,
+);
+reject(
+  'missing F02 integration case',
+  (_, c) => {
+    c.splice(c.findIndex((record) => record[0] === 'UDM-R1-F02-FLOW-009'), 1);
+  },
+  /Incomplete F02 integration catalog/,
 );
 console.log('Traceability verification passed.');
