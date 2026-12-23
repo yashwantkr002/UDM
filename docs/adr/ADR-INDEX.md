@@ -1,5 +1,5 @@
 # Architecture decision record index
-The locked decision register is ../MASTER-TRACKER.md. The 28 tracked consolidation items are in CONSOLIDATION-REVIEW.md. Eight consolidation CRs are approved and locked. 20 design items remain open. ADR-004 and ADR-005 document foundation policies. CR-023 F01-scope validation accepted, later phase-specific review mandatory.
+The locked decision register is ../MASTER-TRACKER.md. The 28 tracked consolidation items are in CONSOLIDATION-REVIEW.md. Eleven consolidation CRs are approved and locked. 17 design items remain open. ADR-004 and ADR-005 document foundation policies. CR-023 F01-scope validation accepted, later phase-specific review mandatory.
 
 | ADR | Related CR | Status | Evidence |
 |---|---|---|---|
@@ -11,9 +11,12 @@ The locked decision register is ../MASTER-TRACKER.md. The 28 tracked consolidati
 | [ADR-006](ADR-006-URL-AND-SCOPED-PORT-CONTRACTS.md) | CR-002 | Approved / Locked | F02 controlled integration passed. F05 browser isolation pending. |
 | [ADR-007](ADR-007-NETWORK-DESTINATION-SECURITY.md) | CR-007 | Approved / Locked | F02 controlled network tests passed. Deployment egress qualification pending. |
 | [ADR-008](ADR-008-JOB-TRANSACTIONS-AND-FENCING.md) | CR-003, CR-027, CR-028 | Approved / Locked | Owner approval 2026-12-23 IST. [F03.01 decisions and verification plan](../foundation/F03-DESIGN-ACCEPTANCE.md) |
-| [ADR-009](ADR-009-IDENTITY-SESSIONS-AND-ADMIN-MFA.md) | CR-011 | Proposed / Open | Group B owner review pending; no runtime claim. |
-| [ADR-010](ADR-010-ENCRYPTED-SOURCE-REFERENCES.md) | CR-015 | Proposed / Open | Group B owner review pending; no runtime claim. |
-| [ADR-011](ADR-011-RETENTION-DELETION-AND-RESTORE.md) | CR-025 | Proposed / Open | Group B owner review pending; no runtime claim. |
+| [ADR-009](ADR-009-IDENTITY-SESSIONS-AND-ADMIN-MFA.md) | CR-011 | Approved / Locked | Explicit owner approval on 2026-12-23 IST at [78a7983](https://github.com/yashwantkr002/UDM/commit/78a79834347b182f9de964d13140828b3d11c186); no runtime claim. |
+| [ADR-010](ADR-010-ENCRYPTED-SOURCE-REFERENCES.md) | CR-015 | Approved / Locked | Explicit owner approval on 2026-12-23 IST at [78a7983](https://github.com/yashwantkr002/UDM/commit/78a79834347b182f9de964d13140828b3d11c186); no runtime claim. |
+| [ADR-011](ADR-011-RETENTION-DELETION-AND-RESTORE.md) | CR-025 | Approved / Locked | Explicit owner approval on 2026-12-23 IST at [78a7983](https://github.com/yashwantkr002/UDM/commit/78a79834347b182f9de964d13140828b3d11c186); no runtime claim. |
+| [ADR-012](ADR-012-JOB-FIRST-INSPECTION-AND-SELECTION.md) | CR-005 | Proposed / Open | Group C owner review pending; no runtime claim. |
+| [ADR-013](ADR-013-VERSIONED-MEDIA-AND-PLAN-CONTRACTS.md) | CR-004 | Proposed / Open | Group C owner review pending; no runtime claim. |
+| [ADR-014](ADR-014-ATOMIC-CAPACITY-AND-RESOURCE-RESERVATIONS.md) | CR-010 | Proposed / Open | Group C owner review pending; no runtime claim. |
 
  For each approved CR, create ADR-NNN with:
 - status, date, owner, related CR and impacted prior decisions/rules;

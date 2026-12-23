@@ -1,10 +1,10 @@
 # ADR-010 — Encrypted input and media source references
 
-**Proposed on 2026-12-23 IST. Owner approval pending.** Resolves CR-015 if approved. Refines LLD-011-D06–D08/D17/D25 and LLD-013-D17/D18/D22/D25 while preserving the ADR-001/006/007 routing and destination policy. No raw URL or credential becomes a public option, queue message, audit payload or log.
+**Approved and locked on 2026-12-23 IST.** The project owner explicitly approved CR-015, ADR-010 and F03-AD-017–021 at reviewed commit [78a7983](https://github.com/yashwantkr002/UDM/commit/78a79834347b182f9de964d13140828b3d11c186). Refines LLD-011-D06–D08/D17/D25 and LLD-013-D17/D18/D22/D25 while preserving the ADR-001/006/007 routing and destination policy. No raw URL or credential becomes a public option, queue message, audit payload or log.
 
 ## Decision register
 
-| ID | Proposed contract | Relevant rules |
+| ID | Locked contract | Relevant rules |
 | --- | --- | --- |
 | F03-AD-017 | Minimize and encrypt source secrets with purpose-specific, versioned authenticated envelopes. Each envelope uses a fresh AES-256-GCM DEK, a 96-bit nonce and full 128-bit tag. A provider-backed KEK wraps the DEK. | AR-248, AR-254–255, AR-409–411 |
 | F03-AD-018 | Bind ciphertext to immutable owner, table, row, purpose and schema identity. Exact request fingerprints are independent owner-scoped keyed digests, never public identifiers or substitutes for permission. | AR-249–250, AR-254–256, AR-377, AR-409–410 |
@@ -48,7 +48,7 @@ Keys live outside PostgreSQL. Hosted deployment uses a managed key service/secre
 
 ## Key rotation and incident response
 
-Proposed initial rotation policy is scheduled KEK and HMAC key-family review/rotation at most every 90 days, sooner on suspected compromise. Key state is active-for-write, decrypt/verify-only, disabled, retired. The secret provider and application configuration record the active version and readable versions. New writes use the active key; read/verify versions are explicit. Do not fall back from an unknown key to a default.
+Approved initial rotation policy is scheduled KEK and HMAC key-family review/rotation at most every 90 days, sooner on suspected compromise. Key state is active-for-write, decrypt/verify-only, disabled, retired. The secret provider and application configuration record the active version and readable versions. New writes use the active key; read/verify versions are explicit. Do not fall back from an unknown key to a default.
 
 Rewrap an existing DEK under the new KEK through the qualified provider, verifying identity/context and compare-and-set wrapping revision/old version before marking it updated. Do not rewrite payload/tag simply because a KEK rotated. Keep payload version/immutability and preserve prior plan histories. Actual DEK compromise requires full authenticated re-encryption with a fresh DEK/nonce or revocation/purge. A compromised HMAC key is disabled and affected credentials/fingerprints are revoked or recomputed only through current authorized operations. Fingerprint migration reads/decrypts only currently authorized non-expired records and never recovers expired plaintext for deduplication. Keep valid legacy token digest keys only while associated credentials may legitimately be verified; compromise takes precedence over availability.
 

@@ -1,10 +1,10 @@
 # ADR-009 — Identity, sessions and hosted administrator MFA
 
-**Proposed on 2026-12-23 IST. Owner approval pending.** Resolves CR-011 if approved. The existing 32 table and 53 route IDs remain authoritative. This proposal refines LLD-011-D04/D18/D19 and LLD-013-D04–D10/D19/D20/D25. It also binds LLD-014 platform credential handling to the same authorization rules. No schema or authentication endpoint is activated by this document.
+**Approved and locked on 2026-12-23 IST.** The project owner explicitly approved CR-011, ADR-009 and F03-AD-009–016 at reviewed commit [78a7983](https://github.com/yashwantkr002/UDM/commit/78a79834347b182f9de964d13140828b3d11c186). The existing 32 table and 53 route IDs remain authoritative. This approved decision refines LLD-011-D04/D18/D19 and LLD-013-D04–D10/D19/D20/D25. It also binds LLD-014 platform credential handling to the same authorization rules. No schema or authentication endpoint is activated by this document.
 
 ## Decision register
 
-| ID | Proposed contract | Relevant rules |
+| ID | Locked contract | Relevant rules |
 | --- | --- | --- |
 | F03-AD-009 | One immutable owner per operational identity. A remote account and a local installation have distinct account kinds and owner kinds. No anonymous job ownership. | AR-193, AR-235, AR-249–251, AR-360–362, AR-375–378 |
 | F03-AD-010 | Remote account activation requires verified email and password enrollment in the same proof-gated activation flow. Keep the approved password baseline, unique credential salts, compromised-password checks and enumeration resistance. | AR-365–367, AR-372, AR-379 |
@@ -26,7 +26,7 @@
 
 ## Credential and session contract
 
-| Class | Proposed storage / transport | Lifetime and authority |
+| Class | Approved storage / transport | Lifetime and authority |
 | --- | --- | --- |
 | Password | Argon2id PHC string in DB-027 with fresh salt. Never encrypted reversible password. | Preserve 64 MiB, t=3, p=1 and 15–128 character baseline. Verify a bounded compromised-password blocklist at enrollment and reset; no full password leaves the authentication boundary. No arbitrary composition rules or silent truncation. Bound work and login rate. Qualify actual hashing before enabling. |
 | Web session | Server-generated opaque cookie, Secure, HttpOnly, Path=/, no Domain, SameSite=Lax, `__Host-udm_session` over HTTPS. | Existing 24h idle and 7d absolute. Rotate after authentication/privilege change; no token returned to JS. Synchronizer CSRF protection and exact trusted Origin checks for unsafe browser requests. |
