@@ -13,7 +13,7 @@ const operation = () => ({
 });
 
 test('private browser protocol is bounded, owned-page only and fails on malformed frames', async () => {
-  for (const mode of ['success', 'malformed', 'transient']) {
+  for (const mode of ['success', 'malformed', 'transient', 'timeout']) {
     const malformed = mode === 'malformed';
     let transient = mode === 'transient';
     const methods = [];
@@ -37,7 +37,7 @@ test('private browser protocol is bounded, owned-page only and fails on malforme
                   const command = JSON.parse(chunk.toString().slice(0, -1));
                   methods.push(command.method);
                   callback();
-                  if (command.method === 'Browser.close') return;
+                  if (command.method === 'Browser.close' || mode === 'timeout') return;
                   let result = {};
                   if (command.method === 'Target.createTarget') {
                     assert.match(command.params.url, /^data:text\/html;base64,/);
@@ -87,7 +87,17 @@ test('private browser protocol is bounded, owned-page only and fails on malforme
         },
       },
     );
-    const result = await media.inspect(DYNAMIC_DEMO_URL, operation(), new AbortController().signal);
+    const context = operation();
+    if (mode === 'timeout') context.deadlineAt = new Date(Date.now() + 150).toISOString();
+    const result = await media.inspect(DYNAMIC_DEMO_URL, context, new AbortController().signal);
+    if (mode === 'timeout') {
+      assert.equal(result.ok, false);
+      assert.ok(
+        diagnostics.some((code) => ['BROWSER_TIMEOUT_START', 'BROWSER_REVOKED'].includes(code)),
+      );
+      assert.deepEqual(methods, ['Browser.getVersion']);
+      continue;
+    }
     if (malformed) {
       assert.equal(result.ok, false);
       assert.deepEqual(diagnostics, ['BROWSER_PROTOCOL_INVALID']);

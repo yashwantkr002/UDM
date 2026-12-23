@@ -82,7 +82,9 @@ export function createOwnedBrowser({
         const navigate = async (url) => {
           if (navigated || !live() || url !== DYNAMIC_DEMO_URL) return denied();
           navigated = true;
-          const ms = Math.min(12000, Date.parse(operation.deadlineAt) - Date.now());
+          // Hosted Linux Chromium cold start occasionally exceeds twelve seconds.
+          // Still bounded by the operation deadline and a fixed 30-second maximum.
+          const ms = Math.min(30000, Date.parse(operation.deadlineAt) - Date.now());
           if (ms <= 0) return denied();
           try {
             observation = await new Promise((resolve, reject) => {

@@ -159,7 +159,14 @@ jobs:
 
       - name: Verify owned dynamic page in installed Chromium
         if: runner.os == 'Linux'
-        run: UDM_BROWSER_EXECUTABLE="$(command -v google-chrome)" npm run browser:integration
+        run: |
+          # Use the installed ELF executable rather than its launcher script for
+          # private debugging file descriptors 3/4; never disable Chrome sandboxing.
+          launcher="$(readlink -f "$(command -v google-chrome)")"
+          chrome="$(dirname "$launcher")/chrome"
+          test -x "$chrome"
+          "$chrome" --version
+          UDM_BROWSER_EXECUTABLE="$chrome" npm run browser:integration
 
       - name: Verify owned dynamic page in installed Windows Chromium
         if: runner.os == 'Windows'

@@ -120,3 +120,15 @@ packages and platform-specific lifecycle/security tests remain pending. The
 existing responsive loopback browser UI is not an installed native client.
 Do not expose the local service or credential stores to a network to simulate
 mobile access.
+
+## Browser cold-start follow-up
+
+CI 51375130814 attempts 1 and 2 passed durable integration and Windows but
+Linux Chromium failed at Browser.getVersion with BROWSER_TIMEOUT_START.
+The follow-up uses the installed Chrome binary directly rather than its launcher
+script (private pipe file descriptors), and permits at most 30 seconds for
+startup/owned observation, no longer than the operation deadline. A controlled
+stalled startup verifies that a short operation deadline still fails closed.
+The browser policy, sandbox, CSP, network restrictions and required jobs remain
+unchanged. New candidate CI must pass; this is a targeted mitigation, not proof
+of the OS-level root cause.

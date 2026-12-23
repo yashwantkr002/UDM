@@ -5,7 +5,7 @@ import { createOwnedBrowser } from '@udm/browser-engine';
 import { createMediaService, DYNAMIC_DEMO_URL } from '../src/media.mjs';
 
 test('real Chromium executes only the bundled dynamic script and returns verified source options', {
-  timeout: 30000,
+  timeout: 50000,
 }, async () => {
   const executable = process.env.UDM_BROWSER_EXECUTABLE;
   assert.ok(executable, 'UDM_BROWSER_EXECUTABLE must identify an installed supported browser');
@@ -23,7 +23,7 @@ test('real Chromium executes only the bundled dynamic script and returns verifie
     {
       operationId: randomUUID(),
       startedAt: new Date().toISOString(),
-      deadlineAt: new Date(Date.now() + 20000).toISOString(),
+      deadlineAt: new Date(Date.now() + 40000).toISOString(),
     },
     new AbortController().signal,
   );
