@@ -104,6 +104,9 @@ jobs:
       - name: End-to-end local preview HTTP and media tests
         run: npm run preview:test
 
+      - name: Verify Docker-independent local startup modes
+        run: npm run local:test
+
       - name: Verify durable envelope and queue controls
         run: npm run durable:test
 

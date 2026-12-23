@@ -1,8 +1,8 @@
 # Durable local development candidate — 2026-12-23 IST
 
-## Windows quick start
+## Windows quick start — no external services
 
-Prerequisites: previously pinned Node 26.15.0 / npm 12.2.0; Docker Desktop running Linux containers and current Docker Compose. Ports 15432, 16379 and 4173 must be free.
+Prerequisites: pinned Node 26.15.0 / npm 12.2.0. No Docker Desktop, PostgreSQL or Redis is required for temporary preview mode.
 
 ```powershell
 git switch feat/f03-persistence-foundation
@@ -11,15 +11,31 @@ npm ci
 npm run local:start
 ```
 
-Open the terminal's loopback URL, pair using its one-time code, choose the included sample, select 480p/720p/1080p and save. Stop the application with Ctrl+C; repeat `npm run local:start` to reopen it. The private config is generated once in ignored `data/local/local.env`. Preserve this file, the spool and named Docker volumes together. Protect it with your OS account permissions (on Windows, verify the directory ACL); it includes the local encryption key and database/Redis credentials. Never commit or share it. This setup is not a backup/restore design; do not use it for irreplaceable data.
+Open the terminal's loopback URL, use the one-time pairing code, choose the included sample, select 480p/720p/1080p and save. Preview jobs and server-side files are temporary; files saved by the user survive restart. Stop with Ctrl+C. The default command always explicitly selects preview; it does not read durable credentials or fall back from a failed durable instance.
 
-To stop service containers without deleting volumes:
+## Native durable mode — optional
 
-```powershell
-docker compose --env-file data/local/local.env -f compose.local.yml stop
-```
+Install or use existing password-protected PostgreSQL and Redis-compatible native services bound to 127.0.0.1, with versions compatible with the qualified PostgreSQL 18.7 and Redis 8.12.2 stack. On Windows, the Redis service may run via an independently installed compatible server or WSL; no container tool is invoked. Compatibility of a substitute server/version must be verified before use. Keep the services running yourself. Do not reuse a production database or elevate the runtime role.
 
-No Docker? `npm run preview` still works with temporary state. Setup script requires a working Docker daemon and does not delete or repair foreign containers, databases, credentials or volumes.
+1. For a fresh dedicated database, use an interactive administrative PostgreSQL session and the supplied script. This creates new roles and prompts for their passwords, not changing existing roles or data. If names already exist, stop and review your existing installation rather than dropping anything.
+
+   ```powershell
+   psql -X -h 127.0.0.1 -U postgres -d postgres -f infra/local/init.sql
+   npm run local:start -- --init
+   notepad data/local/local.env
+   ```
+
+2. Replace each `REPLACE_PASSWORD` placeholder with the appropriate URL-encoded password; adjust the ports for the running local services. The user provisioned Redis password must already work. Preserve the generated owner ID and master key. Keep `data/local/local.env` private and keep the spool, database and key together. The script never overwrites existing configuration. If an earlier Docker configuration exists, update only its service URLs for your native services while preserving the owner and encryption key; do not assume the old database data has been transferred.
+
+3. Deploy the migration as the restricted migration role, grant data-only privileges to the runtime role as the administrator, then start the application:
+
+   ```powershell
+   npm run local:start -- --migrate
+   psql -X -h 127.0.0.1 -U postgres -d udm_local -f infra/local/grant-runtime.sql
+   npm run local:start -- --durable
+   ```
+
+   Use the actual PostgreSQL port (add `-p PORT` to the psql commands if non-default). No admin credentials are passed to application runtime. Migration and runtime URLs must refer to the same local UDM database with distinct roles. The launch command checks configuration and fails explicitly; it does not change databases, start servers, grant permissions, or fall back to temporary mode. Restart with the same durable command and configuration. Native service installation/configuration is operator-owned and is not a backup/restore design; never expose Redis or PostgreSQL remotely.
 
 ## Implemented scope
 
@@ -33,4 +49,4 @@ No Docker? `npm run preview` still works with temporary state. Setup script requ
 
 Group C and D remain open; this is an isolated implementation candidate, not an amendment to the locked logical catalog. No regression statuses or production ADR decisions are promoted. Existing 32 table IDs and 53 API endpoint IDs remain authoritative for the final product. The schema subset and local preview routes are not production contracts.
 
-The operator-provisioned key, app-mediated isolation, one bounded buffered MP4 workflow and local session are not hosted account auth, mobile secure storage, full production queue resilience, verified backups, retention, revocation, HLS/DASH, FFmpeg processing, scalable streaming or real-site certification. An abandoned execution whose cessation is unknown retains its capacity charge; automatic stale-process reclamation and operator recovery are not implemented. Redis unavailability and DB failures remain fail-closed; the candidate has no production metrics or outage UI. Qualification of the local Docker shortcut on the user's Windows machine remains pending. Do not expose ports remotely, remove the file-size limit, add unauthorized media sources, or deploy this as a public service.
+The operator-provisioned key, app-mediated isolation, one bounded buffered MP4 workflow and local session are not hosted account auth, mobile secure storage, full production queue resilience, verified backups, retention, revocation, HLS/DASH, FFmpeg processing, scalable streaming or real-site certification. An abandoned execution whose cessation is unknown retains its capacity charge; automatic stale-process reclamation and operator recovery are not implemented. Redis unavailability and DB failures remain fail-closed; the candidate has no production metrics or outage UI. Native service installation and durable startup on the user's specific Windows machine remain unverified; CI uses isolated service containers only for its hosted disposable integration tests, not for the local workflow. Do not expose ports remotely, remove the file-size limit, add unauthorized media sources, or deploy this as a public service.

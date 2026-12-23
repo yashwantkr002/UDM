@@ -38,7 +38,8 @@
     "local:durable": "npm run build && npm run durable --workspace @udm/preview",
     "durable:test": "node --test packages/database/test/*.test.mjs packages/queue/test/*.test.mjs",
     "durable:integration": "node --test apps/preview/test/durable.integration.mjs",
-    "local:start": "node scripts/start-local.mjs"
+    "local:start": "node scripts/start-local.mjs",
+    "local:test": "node --test tests/local/start.test.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

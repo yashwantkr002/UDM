@@ -6,14 +6,14 @@ The repository contains the approved architecture baseline, tested routing/netwo
 
 ```powershell
 npm ci
-npm run preview
+npm run local:start
 ```
 
 Open the printed loopback address, enter the one-time terminal pairing code and select **Try the included sample**. Inspect, choose a real 480p/720p/1080p video and save the file. See [Working preview and current batch](docs/foundation/WORKING-PREVIEW.md) for the exact scope, permitted direct MP4 configuration, testing and remaining production work. No Docker, PostgreSQL or FFmpeg installation is required for the bundled sample.
 
 ## Durable local mode (development candidate)
 
-With Docker Desktop running Linux containers, run `npm ci` then `npm run local:start`. This starts loopback PostgreSQL and Redis, applies the candidate migration, and launches the same UI with persistent jobs and verified local files. Keep `data/local/local.env` private and preserve it with the Docker volumes. See [setup and limitations](docs/foundation/DURABLE-LOCAL.md).
+No Docker is required or launched. For persistent jobs and verified local files, use existing password-protected native loopback PostgreSQL and Redis services. Run `npm run local:start -- --init` once to generate private configuration, provision the roles, configure the URLs, apply migration with `npm run local:start -- --migrate`, grant runtime privileges and start with `npm run local:start -- --durable`. See [native setup and limitations](docs/foundation/DURABLE-LOCAL.md). The default `local:start` remains a temporary preview and does not implicitly switch modes.
 
 ## Start here
 
