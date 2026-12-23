@@ -28,7 +28,7 @@ export {
   type ExtractionResult,
   type NetworkPort,
 } from './extraction-ports.js';
-export { type RoutingPolicy } from './routing-policy.js';
+export type { RoutingPolicy } from './routing-policy.js';
 export {
   createMediaRouter,
   type InspectionPorts,
