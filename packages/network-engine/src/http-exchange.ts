@@ -146,6 +146,7 @@ export function exchange(
             }
             return finish(ok({ status, location: locations[0], body: new Uint8Array() }));
           }
+          if (attempt.request.purpose === 'short-link') return fail('REDIRECT_FORBIDDEN');
           if (method !== 'HEAD' && Number(response.headers['content-length']) > budget.body) {
             return fail('RESPONSE_LIMIT');
           }

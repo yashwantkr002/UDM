@@ -137,6 +137,13 @@ assert.equal(positive.exit, 0, 'Dependency-cruiser failed for production sources
 expectEdge(
   root,
   positive.report,
+  'packages/core/src/media-router.ts',
+  './routing-policy.js',
+  'packages/core/src/routing-policy.ts',
+);
+expectEdge(
+  root,
+  positive.report,
   'packages/contracts/src/index.ts',
   './result.js',
   'packages/contracts/src/result.ts',

@@ -4,6 +4,7 @@ import { err, ok, type Failure, type Result } from '@udm/contracts';
 // subset does not introduce Node or DOM ambient types into portable core.
 declare const URL: new (
   input: string,
+  base?: string,
 ) => {
   readonly href: string;
   readonly hostname: string;
@@ -154,4 +155,35 @@ export function analyzeUrl(
     ...(hashIndex === -1 ? {} : { fragment: resource.slice(hashIndex) }),
   };
   return ok(Object.freeze(analyzed));
+}
+
+// Special local-use namespaces cannot be admitted even by an exact resource rule.
+const localNames = ['localhost', 'local', 'internal', 'home.arpa', 'onion'];
+
+export function isLocalHostname(hostname: string): boolean {
+  return localNames.some((name) => hostname === name || hostname.endsWith(`.${name}`));
+}
+
+export function resolveRedirect(base: AnalyzedUrl, location: string): AnalyzedUrl | undefined {
+  if (typeof location !== 'string' || !location) return undefined;
+  if (location.length > 8192 || /[^!-~]|\\|%(?![0-9a-fA-F]{2})/.test(location)) return undefined;
+  try {
+    let candidate = location;
+    if (location.startsWith('//')) candidate = `${base.scheme}:${location}`;
+    else if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(location)) {
+      const resource = location.split('#', 1)[0] ?? '';
+      candidate = new URL(location, base.requestUrl).href;
+      const query = resource.indexOf('?');
+      if (query >= 0 && !candidate.split('#', 1)[0]?.endsWith(resource.slice(query))) {
+        return undefined;
+      }
+      if (/[<>"`{}]/.test(resource)) return undefined;
+    }
+    const parsed = analyzeUrl(candidate);
+    if (!parsed.ok || (base.scheme === 'https' && parsed.value.scheme !== 'https'))
+      return undefined;
+    return parsed.value;
+  } catch {
+    return undefined;
+  }
 }

@@ -179,10 +179,29 @@ function validate(baseline, matrix, catalog) {
           /^(?:FND-UNIT|UDM-R1-F02-URL|UDM-R1-F02-IP|UDM-R1-F02-DNS|UDM-R1-F02-SCOPE|UDM-R1-F02-GRANT|UDM-R1-F02-SDK|UDM-R1-F02-REG)-\d{3}$/.test(
             id,
           )) ||
-          (kind === 'integration' && /^UDM-R1-F02-(WIRE|HTTP)-\d{3}$/.test(id)) ||
+          (kind === 'integration' && /^UDM-R1-F02-(WIRE|HTTP|ROUTE)-\d{3}$/.test(id)) ||
           (kind === 'architecture' && /^UDM-R1-FND-ARCH-\d{3}$/.test(id)),
         `Unsupported case ID or kind: ${id}`,
       );
+    }
+
+    if (id.startsWith('UDM-R1-F02-ROUTE-')) {
+      const number = Number(id.slice(-3));
+      assert.ok(number >= 1 && number <= 32);
+      const socket = number >= 27;
+      assert.equal(
+        scope,
+        socket ? 'F02.07 controlled loopback only' : 'F02.07 controlled routing only',
+        'Invalid F02 routing scope',
+      );
+      if (status !== 'planned') {
+        assert.equal(
+          source,
+          socket
+            ? 'packages/network-engine/test/http-transport.test.mts'
+            : 'packages/extractors/test/routing.test.mts',
+        );
+      }
     }
 
     if (id.startsWith('UDM-R1-F02-REG-')) {
@@ -454,5 +473,13 @@ reject(
     row[4] = 'live extraction verified';
   },
   /Invalid F02 registry scope/,
+);
+reject(
+  'live transfer claim in routing case',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-ROUTE-001');
+    row[4] = 'live transfer verified';
+  },
+  /Invalid F02 routing scope/,
 );
 console.log('Traceability verification passed.');

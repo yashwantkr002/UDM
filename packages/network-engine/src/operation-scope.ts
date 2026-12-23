@@ -1,5 +1,5 @@
 import { ok, type Result } from '@udm/contracts';
-import { analyzeUrl, type AnalyzedUrl, type Clock } from '@udm/core';
+import { analyzeUrl, isLocalHostname, type AnalyzedUrl, type Clock } from '@udm/core';
 import { deny, type NetworkPolicyFailure } from './network-failure.js';
 import { denseArray, exactRecord } from './records.js';
 
@@ -79,13 +79,6 @@ function parseInstant(value: unknown): number {
     : Number.NaN;
 }
 
-// Special local-use namespaces cannot be admitted even by an exact resource rule.
-const localNames = ['localhost', 'local', 'internal', 'home.arpa', 'onion'];
-
-function isLocalName(hostname: string): boolean {
-  return localNames.some((name) => hostname === name || hostname.endsWith(`.${name}`));
-}
-
 function resourceKey(method: RequestMethod, requestUrl: string): string {
   return `${method} ${requestUrl}`;
 }
@@ -153,7 +146,7 @@ export function createOperationScope(
         !analyzed.ok ||
         analyzed.value.fragment !== undefined ||
         analyzed.value.requestUrl !== rule.requestUrl ||
-        isLocalName(analyzed.value.hostname)
+        isLocalHostname(analyzed.value.hostname)
       ) {
         return deny('INVALID_SCOPE');
       }

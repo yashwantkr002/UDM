@@ -7,6 +7,8 @@ export {
 } from './operation-context.js';
 export {
   analyzeUrl,
+  resolveRedirect,
+  isLocalHostname,
   DEFAULT_URL_INPUT_POLICY,
   type AnalyzedUrl,
   type UrlErrorCode,
@@ -26,3 +28,10 @@ export {
   type ExtractionResult,
   type NetworkPort,
 } from './extraction-ports.js';
+export { type RoutingPolicy } from './routing-policy.js';
+export {
+  createMediaRouter,
+  type InspectionPorts,
+  type RouteGuard,
+  type ShortLinkPort,
+} from './media-router.js';

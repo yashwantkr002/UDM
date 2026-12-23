@@ -1,6 +1,11 @@
 import { err, foundationFailure, ok, type FoundationFailure, type Result } from '@udm/contracts';
 import {
   analyzeUrl,
+  createMediaRouter,
+  type InspectionPorts,
+  type ShortLinkPort,
+  type RouteGuard,
+  type RoutingPolicy,
   DEFAULT_URL_INPUT_POLICY,
   OperationContextFactory,
   parseOperationConfig,
@@ -183,4 +188,21 @@ export function registryBoundaries(
   // @ts-expect-error Runtime health is independent of administrative status.
   manager.replace({ revision: 2, entries: [{ extractorId: 'x', priority: 1, status: 'healthy' }] });
   return reader.snapshot().revision;
+}
+
+export function dispatchContract(
+  snapshot: RegistrySnapshot,
+  policy: RoutingPolicy,
+  ports: InspectionPorts<SiteSelection, string>,
+) {
+  const router = createMediaRouter(snapshot, policy);
+  if (!router.ok) return router;
+  return router.value.dispatch('https://media.example/watch/video', ports);
+}
+
+export function restrictedRouting(guard: RouteGuard, port: ShortLinkPort) {
+  // @ts-expect-error The selected role is immutable.
+  guard.purpose = 'site-page';
+  // @ts-expect-error The short-link reader accepts no header or method overrides.
+  return port.read('https://go.example/id', { method: 'POST' });
 }

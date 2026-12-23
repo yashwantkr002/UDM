@@ -113,3 +113,16 @@ await assert.rejects(import('@udm/extractors/dist/registry.js'), {
   code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
 });
 console.log('PASS: registry public entrypoint and private implementation paths');
+
+const routing = (await import('@udm/core')).createMediaRouter(empty.value.reader.snapshot(), {
+  revision: 1,
+  direct: [],
+  providers: [],
+});
+assert.ok(routing.ok);
+for (const name of ['media-router', 'routing-policy']) {
+  await assert.rejects(import(`@udm/core/dist/${name}.js`), {
+    code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+  });
+}
+console.log('PASS: public media router and private route policy implementation');

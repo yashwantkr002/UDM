@@ -13,7 +13,8 @@ import {
 import { test, vi } from 'vitest';
 import { createAttemptAuthority, type AttemptAuthority } from '../dist/attempt-authority.js';
 import { matchesPeer } from '../dist/http-exchange.js';
-import { createHttpTransport } from '../dist/http-transport.js';
+import { createMediaRouter } from '@udm/core';
+import { createHttpTransport, createShortLinkPort } from '../dist/http-transport.js';
 
 const host = '127.0.0.1';
 const base = 'http://media.example';
@@ -124,12 +125,25 @@ async function serve(
 
 // Keep production DNS, grant and deny rules intact. Substitute only the final
 // verified dial parameters inside this fixture for its ephemeral loopback peer.
-function fixture(port: number, resources = [request()], timeout = 3500, policy = limits) {
+function fixtureTransport(authority: AttemptAuthority, purpose: string, policy: unknown) {
+  return createHttpTransport(authority, purpose, policy, {
+    purpose: 'site-page',
+    allows: () => true,
+  });
+}
+
+function fixture(
+  port: number,
+  resources = [request()],
+  timeout = 3500,
+  policy = limits,
+  purpose = 'site-page',
+) {
   const controller = new AbortController();
   const start = Date.now();
   const calls: string[] = [];
   const instance = createAttemptAuthority(
-    { routeId: 'fixture', revision: 'r1', purpose: 'site-page', resources, maxAttempts: 12 },
+    { routeId: 'fixture', revision: 'r1', purpose, resources, maxAttempts: 12 },
     {
       operationId: '12345678-1234-4abc-8abc-123456789abc',
       startedAt: new Date(start).toISOString(),
@@ -160,7 +174,7 @@ function fixture(port: number, resources = [request()], timeout = 3500, policy =
       };
     },
   };
-  const transport = createHttpTransport(authority, 'site-page', policy);
+  const transport = fixtureTransport(authority, 'site-page', policy);
   assert.ok(transport.ok);
   return { send: transport.value.request, calls, controller, authority };
 }
@@ -224,9 +238,9 @@ test('UDM-R1-F02-HTTP-003 rejects missing limits, request overrides and malforme
     { ...limits, maxBodyBytes: 8388609 },
     { ...limits, proxy: true },
   ]) {
-    failure(createHttpTransport(authority, 'site-page', policy), 'POLICY_DENIED');
+    failure(fixtureTransport(authority, 'site-page', policy), 'POLICY_DENIED');
   }
-  failure(createHttpTransport(authority, 'short-link', limits), 'POLICY_DENIED');
+  failure(fixtureTransport(authority, 'short-link', limits), 'POLICY_DENIED');
   for (const input of [
     throwing,
     null,
@@ -555,10 +569,10 @@ test('UDM-R1-F02-HTTP-016 acquisition and consume errors never reach a socket', 
       throw new Error('secret');
     },
   };
-  const transport = createHttpTransport(failed, 'site-page', limits);
+  const transport = fixtureTransport(failed, 'site-page', limits);
   assert.ok(transport.ok);
   failure(await transport.value.request(request()), 'NETWORK_FAILED');
-  const rejecting = createHttpTransport(
+  const rejecting = fixtureTransport(
     {
       ...authority,
       consume: () => authority.consume({}, null, 'site-page', 'GET', url),
@@ -576,7 +590,7 @@ test('UDM-R1-F02-HTTP-017 shared ten second timer revokes a stalled acquisition'
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
   try {
     const { authority } = fixture(80, [request()], 20_000);
-    const transport = createHttpTransport(
+    const transport = fixtureTransport(
       {
         ...authority,
         async acquire(...args) {
@@ -600,10 +614,10 @@ test('UDM-R1-F02-HTTP-017 shared ten second timer revokes a stalled acquisition'
 
 test('UDM-R1-F02-HTTP-018 expired dial and invalid port fail before writing', async () => {
   const { authority } = fixture(-1);
-  const badPort = createHttpTransport(authority, 'site-page', limits);
+  const badPort = fixtureTransport(authority, 'site-page', limits);
   assert.ok(badPort.ok);
   failure(await badPort.value.request(request()), 'NETWORK_FAILED');
-  const expired = createHttpTransport(
+  const expired = fixtureTransport(
     {
       ...authority,
       consume(...args) {
@@ -619,7 +633,7 @@ test('UDM-R1-F02-HTTP-018 expired dial and invalid port fail before writing', as
   failure(await expired.value.request(request()), 'DEADLINE_EXCEEDED');
 
   // A grant consumed just before revocation must never start a dial.
-  const revoked = createHttpTransport(
+  const revoked = fixtureTransport(
     {
       ...authority,
       consume(...args) {
@@ -634,4 +648,131 @@ test('UDM-R1-F02-HTTP-018 expired dial and invalid port fail before writing', as
   );
   assert.ok(revoked.ok);
   failure(await revoked.value.request(request()), 'POLICY_DENIED');
+});
+
+function routeFixture(port, purpose, extra = [], headerLimit = 4096) {
+  const target = 'http://site.example/watch/v';
+  const resources = [url, target, ...extra].map((path) => request(path));
+  const { authority, calls, controller } = fixture(port, resources, 3500, limits, purpose);
+  const direct = purpose === 'direct-inspection';
+  const registry = {
+    revision: 1,
+    registeredHosts: ['site.example'],
+    resolve(candidate) {
+      if (candidate.requestUrl === target) {
+        return { ok: true, value: { extractor: { metadata: { id: 'alpha' } } } };
+      }
+      return { ok: false, error: { code: 'UNREGISTERED_HOST' } };
+    },
+  };
+  const provider = {
+    origin: base,
+    enabled: true,
+    resources: [url, ...extra],
+    nextOrigins: [base],
+    targets: [{ origin: 'http://site.example', extractorId: 'alpha' }],
+  };
+  const router = createMediaRouter(registry, {
+    revision: 1,
+    direct: direct ? [{ origin: base, resources: [url, ...extra] }] : [],
+    providers: purpose === 'short-link' ? [provider] : [],
+  });
+  assert.ok(router.ok);
+  const inspect = async ({ guard, url }) => {
+    const transport = createHttpTransport(authority, purpose, limits, guard);
+    assert.ok(transport.ok);
+    return transport.value.request(request(url.requestUrl));
+  };
+  const ports = {
+    signal: controller.signal,
+    operation: { deadlineAt: new Date(Date.now() + 3500).toISOString() },
+    clock: { now: () => new Date() },
+    openShortLink() {
+      const adapter = createShortLinkPort(authority, headerLimit);
+      assert.ok(adapter.ok);
+      return adapter.value;
+    },
+    direct: inspect,
+    site: purpose === 'site-page' ? inspect : async (route) => ({ ok: true, value: route.url }),
+  };
+  const run = () => router.value.dispatch(purpose === 'site-page' ? target : url, ports);
+  return { run, target, authority, calls };
+}
+
+test('UDM-R1-F02-ROUTE-027 missing or wrong guard blocks transport creation', async () => {
+  const { authority, calls } = fixture(80);
+  failure(createHttpTransport(authority, 'site-page', limits), 'POLICY_DENIED');
+  failure(fixtureTransport(authority, 'direct-inspection', limits), 'POLICY_DENIED');
+  failure(createShortLinkPort(authority, 0), 'POLICY_DENIED');
+  assert.deepEqual(calls, []);
+});
+
+test('UDM-R1-F02-ROUTE-028 direct cannot redirect to an in-scope site', async () => {
+  await serve(
+    (_, socket) => socket.end(redirect('http://site.example/watch/v')),
+    async (port, requests) => {
+      const { run, calls } = routeFixture(port, 'direct-inspection');
+      failure(await run(), 'POLICY_DENIED');
+      assert.deepEqual(calls, ['media.example.']);
+      assert.equal(requests.length, 1);
+    },
+  );
+});
+
+test('UDM-R1-F02-ROUTE-029 site cannot redirect to an in-scope file', async () => {
+  await serve(
+    (_, socket) => socket.end(redirect(url)),
+    async (port, requests) => {
+      const { run, calls } = routeFixture(port, 'site-page');
+      failure(await run(), 'POLICY_DENIED');
+      assert.deepEqual(calls, ['site.example.']);
+      assert.equal(requests.length, 1);
+    },
+  );
+});
+
+test('UDM-R1-F02-ROUTE-030 direct redirect needs both grants and fresh DNS', async () => {
+  await serve(
+    (_, socket, index) => socket.end(index === 1 ? redirect('/next') : valid),
+    async (port, requests) => {
+      const { run, calls } = routeFixture(port, 'direct-inspection', [`${base}/next`]);
+      const result = await run();
+      assert.ok(result.ok);
+      assert.equal(result.value.status, 200);
+      assert.deepEqual(calls, ['media.example.', 'media.example.']);
+      assert.match(requests[1], /^GET \/next HTTP/);
+    },
+  );
+});
+
+test('UDM-R1-F02-ROUTE-031 provider GET stops before site and revokes', async () => {
+  await serve(
+    (_, socket) => socket.write(redirect('http://site.example/watch/v')),
+    async (port, requests) => {
+      const { run, calls, target, authority } = routeFixture(port, 'short-link');
+      const result = await run();
+      assert.ok(result.ok);
+      assert.equal(result.value.requestUrl, target);
+      assert.deepEqual(calls, ['media.example.']);
+      assert.equal(requests.length, 1);
+      assert.match(requests[0], /^GET \/file%2Fpart\?key=secret&key=2 HTTP/);
+      assert.ok(authority.signal.aborted);
+    },
+  );
+});
+
+test('UDM-R1-F02-ROUTE-032 terminal and cumulative headers fail closed', async () => {
+  for (const reply of [valid, redirect('/next')]) {
+    await serve(
+      (_, socket) => socket.write(reply),
+      async (port, requests) => {
+        const limit = reply === valid ? 4096 : reply.length;
+        const { run, authority, calls } = routeFixture(port, 'short-link', [`${base}/next`], limit);
+        failure(await run(), reply === valid ? 'REDIRECT_FORBIDDEN' : 'RESPONSE_LIMIT');
+        assert.equal(requests.length, 1);
+        assert.equal(calls.length, 1);
+        assert.ok(authority.signal.aborted);
+      },
+    );
+  }
 });
