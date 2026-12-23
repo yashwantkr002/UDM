@@ -9,6 +9,8 @@ const rootManifest = readJson('package.json');
 const lock = readJson('package-lock.json');
 const workspaces = [
   { name: '@udm/preview', path: 'apps/preview' },
+  { name: '@udm/database', path: 'packages/database' },
+  { name: '@udm/queue', path: 'packages/queue' },
   { name: '@udm/contracts', path: 'packages/contracts' },
   { name: '@udm/core', path: 'packages/core' },
   { name: '@udm/extractor-sdk', path: 'packages/extractor-sdk' },
@@ -49,6 +51,11 @@ for (const { name, path } of workspaces) {
   console.log(`PASS: ${name} -> ${path} (lockfile + installed link)`);
 }
 
+for (const path of ['packages/database', 'packages/queue', 'apps/preview']) {
+  const manifest = readJson(`${path}/package.json`);
+  assert.deepEqual(lock.packages[path].dependencies, manifest.dependencies);
+  assert.deepEqual(lock.packages[path].devDependencies, manifest.devDependencies);
+}
 const core = readJson('packages/core/package.json');
 const contracts = readJson('packages/contracts/package.json');
 assert.equal(

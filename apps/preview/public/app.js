@@ -176,6 +176,10 @@ async function poll() {
 }
 function enter(data) {
   demoUrl = data.demoUrl;
+  $('storage-note').textContent =
+    data.storageMode === 'durable'
+      ? 'Local jobs and verified files persist across restarts.'
+      : 'Jobs and files in this preview are temporary. Restarting clears them.';
   $('pair').hidden = true;
   $('workspace').hidden = false;
   void poll();

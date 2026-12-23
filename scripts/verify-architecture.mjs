@@ -360,7 +360,20 @@ try {
     'apps/preview/src/invalid.mjs',
     "import 'node:net';\nimport '../../../packages/network-engine/src/private.js';\n",
   );
+  write('packages/database/src/invalid.mjs', "import 'node:http';\n");
+  write('packages/queue/src/invalid.mjs', "import 'node:fs';\n");
+  write('apps/preview/src/db-bypass.mjs', "import '../../../packages/database/src/invalid.mjs';\n");
   const negative = runCruise(fixture);
+  for (const file of [
+    'packages/database/src/invalid.mjs',
+    'packages/queue/src/invalid.mjs',
+    'apps/preview/src/db-bypass.mjs',
+  ]) {
+    assert.ok(
+      negative.policy.some((item) => item.from === file),
+      file,
+    );
+  }
   assert.equal(
     negative.policy.filter((item) => item.from === 'apps/preview/src/invalid.mjs').length,
     2,

@@ -2,6 +2,8 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import { existsSync, realpathSync } from 'node:fs';
 
 export const workspaceNames = [
+  'database',
+  'queue',
   'contracts',
   'core',
   'extractor-sdk',
@@ -9,8 +11,9 @@ export const workspaceNames = [
   'network-engine',
 ];
 const sourceOwner = (path) =>
-  /^packages\/(contracts|core|extractor-sdk|extractors|network-engine)\/src\//.exec(path)?.[1] ??
-  (/^apps\/preview\/src\//.test(path) ? 'preview' : undefined);
+  /^packages\/(contracts|core|extractor-sdk|extractors|network-engine|database|queue)\/src\//.exec(
+    path,
+  )?.[1] ?? (/^apps\/preview\/src\//.test(path) ? 'preview' : undefined);
 
 export function graphPath(root, path) {
   if (typeof path !== 'string') return '';
@@ -44,7 +47,7 @@ export function checkSourceImports(root, modules) {
       const ownSource =
         relativeImport && sourceOwner(target) === owner && (!site || target.startsWith(site));
       const publicContract =
-        owner !== 'contracts' &&
+        !['contracts', 'database', 'queue'].includes(owner) &&
         specifier === '@udm/contracts' &&
         /^packages\/contracts\/dist\/index\.(?:js|d\.ts)$/.test(target);
 
@@ -53,7 +56,8 @@ export function checkSourceImports(root, modules) {
         (owner === 'network-engine' ||
           owner === 'extractor-sdk' ||
           owner === 'extractors' ||
-          owner === 'preview') &&
+          owner === 'preview' ||
+          owner === 'database') &&
         specifier === '@udm/core' &&
         /^packages\/core\/dist\/index\.(?:js|d\.ts)$/.test(target);
       const publicSdk =
@@ -78,8 +82,10 @@ export function checkSourceImports(root, modules) {
 
       const previewPublic =
         owner === 'preview' &&
-        ((specifier === '@udm/extractors' &&
-          /^packages\/extractors\/dist\/index\.(?:js|d\.ts)$/.test(target)) ||
+        ((specifier === '@udm/database' && target === 'packages/database/src/index.mjs') ||
+          (specifier === '@udm/queue' && target === 'packages/queue/src/index.mjs') ||
+          (specifier === '@udm/extractors' &&
+            /^packages\/extractors\/dist\/index\.(?:js|d\.ts)$/.test(target)) ||
           (specifier === '@udm/network-engine' &&
             /^packages\/network-engine\/dist\/index\.(?:js|d\.ts)$/.test(target)));
       const previewBuiltin =
@@ -87,8 +93,24 @@ export function checkSourceImports(root, modules) {
         dependency.dependencyTypes?.includes('core') &&
         target.replace(/^node:/, '') === builtin &&
         (builtin === 'crypto' ||
-          (builtin === 'fs' && /\/(media|server)\.mjs$/.test(from)) ||
+          (builtin === 'fs' && /\/(media|server|spool)\.mjs$/.test(from)) ||
+          (['fs/promises', 'path'].includes(builtin) && from === 'apps/preview/src/spool.mjs') ||
           (builtin === 'http' && from === 'apps/preview/src/server.mjs'));
+
+      const databaseAllowed =
+        owner === 'database' &&
+        ((dependency.dependencyTypes?.includes('core') &&
+          builtin === 'crypto' &&
+          target.replace(/^node:/, '') === builtin) ||
+          (from === 'packages/database/src/index.mjs' &&
+            ((specifier === '../dist/generated/client.ts' &&
+              target === 'packages/database/dist/generated/client.ts') ||
+              (specifier === '@prisma/adapter-pg' &&
+                /^node_modules\/@prisma\/adapter-pg\//.test(target)))));
+      const queueAllowed =
+        from === 'packages/queue/src/index.mjs' &&
+        ['bullmq', 'ioredis'].includes(specifier) &&
+        target.startsWith(`node_modules/${specifier}/`);
 
       if (
         dependency.couldNotResolve ||
@@ -99,7 +121,9 @@ export function checkSourceImports(root, modules) {
           !addressSyntax &&
           !adapterAllowed &&
           !previewPublic &&
-          !previewBuiltin)
+          !previewBuiltin &&
+          !databaseAllowed &&
+          !queueAllowed)
       ) {
         violations.push({
           rule: 'public-entrypoint-only',

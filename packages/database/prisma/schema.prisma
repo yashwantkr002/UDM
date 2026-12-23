@@ -1,0 +1,327 @@
+// Candidate bounded local slice only. No hosted identity, resumable transfer or
+// generic extractor schema is activated. See DURABLE-LOCAL.md.
+generator client {
+  provider               = "prisma-client"
+  output                 = "../dist/generated"
+  moduleFormat           = "esm"
+  importFileExtension    = "ts"
+  generatedFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Owner {
+  id        String              @id @db.Uuid
+  kind      String              @db.VarChar(24)
+  status    String              @db.VarChar(24)
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  keyCheck  String              @map("key_check") @db.Char(64)
+  jobs      Job[]
+  scopes    CapacityScope[]
+  receipts  IdempotencyRecord[]
+
+  @@map("owners")
+}
+
+model Job {
+  id                 String              @id @db.Uuid
+  ownerId            String              @map("owner_id") @db.Uuid
+  owner              Owner               @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  kind               String              @db.VarChar(16)
+  status             String              @db.VarChar(24)
+  stage              String              @db.VarChar(32)
+  stages             String[]
+  stageIndex         Int                 @map("stage_index")
+  version            BigInt
+  generation         BigInt
+  fence              BigInt
+  dispatchGeneration BigInt?             @map("dispatch_generation")
+  deadlineAt         DateTime            @map("deadline_at") @db.Timestamptz(3)
+  retryAt            DateTime?           @map("retry_at") @db.Timestamptz(3)
+  failures           Json
+  recoveries         Int                 @default(0)
+  incident           String?             @db.VarChar(40)
+  error              String?             @db.VarChar(64)
+  label              String              @db.VarChar(64)
+  inputEnvelope      Json?               @map("input_envelope")
+  inputExpiresAt     DateTime?           @map("input_expires_at") @db.Timestamptz(3)
+  stageEnvelope      Json?               @map("stage_envelope")
+  inspectionId       String?             @map("inspection_id") @db.Uuid
+  optionId           String?             @map("option_id") @db.Uuid
+  option             DownloadOption?     @relation(fields: [optionId, ownerId, inspectionId], references: [id, ownerId, inspectionId], onDelete: Restrict)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  snapshot           SourceInspection?   @relation("inspection_job")
+  plan               DownloadPlan?
+  attempts           JobAttempt[]
+  lease              JobLease?
+  reservations       Reservation[]
+  events             JobEvent[]
+  dispatches         OutboxEvent[]
+  receipts           IdempotencyRecord[]
+  artifacts          Artifact[]
+  output             OutputAsset?
+
+  @@unique([id, ownerId])
+  @@unique([id, ownerId, kind])
+  @@unique([id, ownerId, inspectionId, optionId])
+  @@index([ownerId, status, createdAt])
+  @@index([ownerId, dispatchGeneration])
+  @@map("jobs")
+}
+
+model JobAttempt {
+  id           String        @id @db.Uuid
+  jobId        String        @map("job_id") @db.Uuid
+  ownerId      String        @map("owner_id") @db.Uuid
+  job          Job           @relation(fields: [jobId, ownerId], references: [id, ownerId], onDelete: Restrict)
+  generation   BigInt
+  fence        BigInt
+  stage        String        @db.VarChar(32)
+  workerId     String        @map("worker_id") @db.Uuid
+  status       String        @db.VarChar(24)
+  startedAt    DateTime      @map("started_at") @db.Timestamptz(3)
+  finishedAt   DateTime?     @map("finished_at") @db.Timestamptz(3)
+  lease        JobLease?
+  reservations Reservation[]
+  artifacts    Artifact[]
+
+  @@unique([jobId, fence])
+  @@unique([id, jobId, ownerId, generation, fence, workerId])
+  @@unique([id, jobId, ownerId, fence])
+  @@map("job_attempts")
+}
+
+model JobLease {
+  jobId      String     @id @map("job_id") @db.Uuid
+  ownerId    String     @map("owner_id") @db.Uuid
+  job        Job        @relation(fields: [jobId, ownerId], references: [id, ownerId], onDelete: Restrict)
+  attemptId  String     @unique @map("attempt_id") @db.Uuid
+  generation BigInt
+  fence      BigInt
+  workerId   String     @map("worker_id") @db.Uuid
+  attempt    JobAttempt @relation(fields: [attemptId, jobId, ownerId, generation, fence, workerId], references: [id, jobId, ownerId, generation, fence, workerId], onDelete: Restrict)
+  expiresAt  DateTime   @map("expires_at") @db.Timestamptz(3)
+  deadlineAt DateTime   @map("deadline_at") @db.Timestamptz(3)
+
+  @@unique([jobId, ownerId])
+  @@unique([attemptId, jobId, ownerId, generation, fence, workerId])
+  @@index([ownerId, expiresAt])
+  @@map("job_leases")
+}
+
+model SourceInspection {
+  id            String      @id @db.Uuid
+  ownerId       String      @map("owner_id") @db.Uuid
+  jobId         String      @unique @map("inspection_job_id") @db.Uuid
+  jobKind       String      @default("inspection") @map("job_kind") @db.VarChar(16)
+  job           Job         @relation("inspection_job", fields: [jobId, ownerId, jobKind], references: [id, ownerId, kind], onDelete: Restrict)
+  schemaVersion Int         @default(1) @map("schema_version")
+  route         String      @db.VarChar(16)
+  createdAt     DateTime    @map("created_at") @db.Timestamptz(3)
+  expiresAt     DateTime    @map("expires_at") @db.Timestamptz(3)
+  media         MediaItem[]
+
+  @@unique([jobId, ownerId, jobKind])
+  @@unique([id, ownerId])
+  @@index([ownerId, expiresAt])
+  @@map("source_inspections")
+}
+
+model MediaItem {
+  id           String           @id @db.Uuid
+  ownerId      String           @map("owner_id") @db.Uuid
+  inspectionId String           @map("inspection_id") @db.Uuid
+  inspection   SourceInspection @relation(fields: [inspectionId, ownerId], references: [id, ownerId], onDelete: Restrict)
+  title        String           @db.VarChar(128)
+  formats      MediaFormat[]
+  options      DownloadOption[]
+
+  @@unique([id, ownerId, inspectionId])
+  @@unique([id, ownerId])
+  @@unique([inspectionId, ownerId])
+  @@map("media_items")
+}
+
+model MediaFormat {
+  id      String           @id @db.Uuid
+  ownerId String           @map("owner_id") @db.Uuid
+  mediaId String           @map("media_id") @db.Uuid
+  media   MediaItem        @relation(fields: [mediaId, ownerId], references: [id, ownerId], onDelete: Restrict)
+  label   String           @db.VarChar(32)
+  width   Int?
+  height  Int?
+  bytes   BigInt
+  source  MediaSource?
+  options DownloadOption[]
+
+  @@unique([id, ownerId, mediaId])
+  @@map("media_formats")
+}
+
+model MediaSource {
+  id        String      @id @db.Uuid
+  ownerId   String      @map("owner_id") @db.Uuid
+  mediaId   String      @map("media_id") @db.Uuid
+  formatId  String      @unique @map("format_id") @db.Uuid
+  format    MediaFormat @relation(fields: [formatId, ownerId, mediaId], references: [id, ownerId, mediaId], onDelete: Restrict)
+  kind      String      @db.VarChar(16)
+  envelope  Json?
+  digest    String      @db.Char(64)
+  expiresAt DateTime    @map("expires_at") @db.Timestamptz(3)
+
+  @@unique([formatId, ownerId, mediaId])
+  @@map("media_sources")
+}
+
+model DownloadOption {
+  id            String      @id @db.Uuid
+  ownerId       String      @map("owner_id") @db.Uuid
+  inspectionId  String      @map("inspection_id") @db.Uuid
+  mediaId       String      @map("media_id") @db.Uuid
+  media         MediaItem   @relation(fields: [mediaId, ownerId, inspectionId], references: [id, ownerId, inspectionId], onDelete: Restrict)
+  formatId      String      @map("format_id") @db.Uuid
+  format        MediaFormat @relation(fields: [formatId, ownerId, mediaId], references: [id, ownerId, mediaId], onDelete: Restrict)
+  schemaVersion Int         @default(1) @map("schema_version")
+  expiresAt     DateTime    @map("expires_at") @db.Timestamptz(3)
+  jobs          Job[]
+
+  @@unique([id, ownerId, inspectionId])
+  @@map("download_options")
+}
+
+model DownloadPlan {
+  id            String   @id @db.Uuid
+  ownerId       String   @map("owner_id") @db.Uuid
+  jobId         String   @unique @map("job_id") @db.Uuid
+  inspectionId  String   @map("inspection_id") @db.Uuid
+  optionId      String   @map("option_id") @db.Uuid
+  job           Job      @relation(fields: [jobId, ownerId, inspectionId, optionId], references: [id, ownerId, inspectionId, optionId], onDelete: Restrict)
+  revision      BigInt   @default(1)
+  schemaVersion Int      @default(1) @map("schema_version")
+  envelope      Json?
+  expectedBytes BigInt   @map("expected_bytes")
+  digest        String   @db.Char(64)
+  expiresAt     DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@unique([jobId, ownerId, inspectionId, optionId])
+  @@map("download_plans")
+}
+
+model CapacityScope {
+  id            String        @id @db.Uuid
+  ownerId       String        @map("owner_id") @db.Uuid
+  owner         Owner         @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  resource      String        @db.VarChar(20)
+  limitQuantity BigInt        @map("limit_quantity")
+  reservations  Reservation[]
+
+  @@unique([ownerId, resource])
+  @@unique([id, ownerId])
+  @@map("resource_capacity_scopes")
+}
+
+model Reservation {
+  id         String        @id @db.Uuid
+  scopeId    String        @map("scope_id") @db.Uuid
+  ownerId    String        @map("owner_id") @db.Uuid
+  scope      CapacityScope @relation(fields: [scopeId, ownerId], references: [id, ownerId], onDelete: Restrict)
+  jobId      String        @map("job_id") @db.Uuid
+  job        Job           @relation(fields: [jobId, ownerId], references: [id, ownerId], onDelete: Restrict)
+  attemptId  String?       @map("attempt_id") @db.Uuid
+  fence      BigInt?
+  attempt    JobAttempt?   @relation(fields: [attemptId, jobId, ownerId, fence], references: [id, jobId, ownerId, fence], onDelete: Restrict)
+  quantity   BigInt
+  status     String        @db.VarChar(24)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  releasedAt DateTime?     @map("released_at") @db.Timestamptz(3)
+  artifact   Artifact?
+
+  @@unique([id, ownerId, jobId, attemptId, fence])
+  @@index([scopeId, status])
+  @@index([jobId, status])
+  @@map("resource_reservations")
+}
+
+model Artifact {
+  id                   String       @id @db.Uuid
+  ownerId              String       @map("owner_id") @db.Uuid
+  jobId                String       @map("job_id") @db.Uuid
+  job                  Job          @relation(fields: [jobId, ownerId], references: [id, ownerId], onDelete: Restrict)
+  attemptId            String       @map("attempt_id") @db.Uuid
+  fence                BigInt
+  attempt              JobAttempt   @relation(fields: [attemptId, jobId, ownerId, fence], references: [id, jobId, ownerId, fence], onDelete: Restrict)
+  status               String       @db.VarChar(20)
+  bytes                BigInt
+  digest               String       @db.Char(64)
+  storageReservationId String       @unique @map("storage_reservation_id") @db.Uuid
+  storageReservation   Reservation  @relation(fields: [storageReservationId, ownerId, jobId, attemptId, fence], references: [id, ownerId, jobId, attemptId, fence], onDelete: Restrict)
+  output               OutputAsset?
+
+  @@unique([storageReservationId, ownerId, jobId, attemptId, fence])
+  @@unique([id, ownerId, jobId])
+  @@index([ownerId, status])
+  @@map("artifacts")
+}
+
+model OutputAsset {
+  jobId      String   @id @map("job_id") @db.Uuid
+  ownerId    String   @map("owner_id") @db.Uuid
+  job        Job      @relation(fields: [jobId, ownerId], references: [id, ownerId], onDelete: Restrict)
+  artifactId String   @unique @map("artifact_id") @db.Uuid
+  artifact   Artifact @relation(fields: [artifactId, ownerId, jobId], references: [id, ownerId, jobId], onDelete: Restrict)
+  available  Boolean  @default(true)
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@unique([jobId, ownerId])
+  @@unique([artifactId, ownerId, jobId])
+  @@index([ownerId, available, expiresAt])
+  @@map("output_assets")
+}
+
+model IdempotencyRecord {
+  id          String   @id @db.Uuid
+  ownerId     String   @map("owner_id") @db.Uuid
+  owner       Owner    @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  operation   String   @db.VarChar(20)
+  key         String   @db.VarChar(128)
+  fingerprint String   @db.Char(64)
+  jobId       String   @map("job_id") @db.Uuid
+  job         Job      @relation(fields: [jobId, ownerId], references: [id, ownerId], onDelete: Restrict)
+  receipt     Json
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([ownerId, operation, key])
+  @@map("idempotency_records")
+}
+
+model JobEvent {
+  id      String   @id @db.Uuid
+  ownerId String   @map("owner_id") @db.Uuid
+  jobId   String   @map("job_id") @db.Uuid
+  job     Job      @relation(fields: [jobId, ownerId], references: [id, ownerId], onDelete: Restrict)
+  version BigInt
+  type    String   @db.VarChar(24)
+  status  String   @db.VarChar(24)
+  at      DateTime @db.Timestamptz(3)
+
+  @@unique([jobId, version])
+  @@map("job_events")
+}
+
+model OutboxEvent {
+  id          String    @id @db.Uuid
+  ownerId     String    @map("owner_id") @db.Uuid
+  jobId       String    @map("job_id") @db.Uuid
+  job         Job       @relation(fields: [jobId, ownerId], references: [id, ownerId], onDelete: Restrict)
+  stage       String    @db.VarChar(32)
+  generation  BigInt
+  availableAt DateTime  @map("available_at") @db.Timestamptz(3)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+
+  @@unique([jobId, stage, generation])
+  @@index([ownerId, availableAt])
+  @@map("outbox_events")
+}

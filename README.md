@@ -11,6 +11,10 @@ npm run preview
 
 Open the printed loopback address, enter the one-time terminal pairing code and select **Try the included sample**. Inspect, choose a real 480p/720p/1080p video and save the file. See [Working preview and current batch](docs/foundation/WORKING-PREVIEW.md) for the exact scope, permitted direct MP4 configuration, testing and remaining production work. No Docker, PostgreSQL or FFmpeg installation is required for the bundled sample.
 
+## Durable local mode (development candidate)
+
+With Docker Desktop running Linux containers, run `npm ci` then `npm run local:start`. This starts loopback PostgreSQL and Redis, applies the candidate migration, and launches the same UI with persistent jobs and verified local files. Keep `data/local/local.env` private and preserve it with the Docker volumes. See [setup and limitations](docs/foundation/DURABLE-LOCAL.md).
+
 ## Start here
 
 1. [Product scope](docs/prd/PRD-v1.0.md)
@@ -26,7 +30,7 @@ Open the printed loopback address, enter the one-time terminal pairing code and 
 11. [Windows repository setup](docs/foundation/WINDOWS-REPOSITORY-SETUP.md)
 12. [Testing strategy](docs/testing/TEST-STRATEGY.md) and [rule traceability CSV](docs/testing/TRACEABILITY-MATRIX.csv)
 
-The original conversation contains individual illustrative interfaces, diagrams and examples. This package consolidates their approved intent and preserves all rule/decision IDs; it is not a verbatim transcript. Executable foundation and preview source and test evidence are in the branch; product Prisma migrations and complete OpenAPI contracts are still pending. Proposed refinements are explicitly distinguished from approved baseline items. Numerical limits are configurable design defaults, not benchmarks.
+The original conversation contains individual illustrative interfaces, diagrams and examples. This package consolidates their approved intent and preserves all rule/decision IDs; it is not a verbatim transcript. Executable foundation and preview source and test evidence are in the branch; the complete production schema and OpenAPI contracts are still pending. Proposed refinements are explicitly distinguished from approved baseline items. Numerical limits are configurable design defaults, not benchmarks.
 
 ## Change control
 Use one version-controlled docs/MASTER-TRACKER.md. Keep IDs stable. Add a dated ADR for material changes; link impacted rules and migration/compatibility implications. Never mark implementation or verification complete without a commit and evidence. Use the CSV for per-rule tracking; proposed verification IDs are intentionally separate from original test identifiers.

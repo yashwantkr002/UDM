@@ -6,12 +6,15 @@
   "scripts": {
     "workspace:check": "node ../../scripts/check-workspace.mjs",
     "start": "node src/start.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "durable": "node src/durable-start.mjs"
   },
   "dependencies": {
     "@udm/contracts": "0.0.0",
     "@udm/core": "0.0.0",
     "@udm/extractors": "0.0.0",
-    "@udm/network-engine": "0.0.0"
+    "@udm/network-engine": "0.0.0",
+    "@udm/database": "0.0.0",
+    "@udm/queue": "0.0.0"
   }
 }

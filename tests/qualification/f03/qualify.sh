@@ -6,6 +6,7 @@ unset DATABASE_URL DIRECT_URL PROBE_MIGRATION_URL PGHOST PGPORT PGUSER PGDATABAS
 unset REDIS_URL DOCKER_HOST DOCKER_CONTEXT
 test "$(node --version)" = v26.15.0
 test "$(npm --version)" = 12.2.0
+repo=$(cd "$(dirname "$0")/../../.." && pwd)
 work=$(mktemp -d)
 postgres_id=
 redis_id=
@@ -135,6 +136,39 @@ docker stop --time 30 "$redis_id" "$postgres_id" >/dev/null
 docker start "$postgres_id" "$redis_id" >/dev/null
 wait_for_services restart
 node probe.mjs recover
+# Product candidate runs in a distinct disposable DB and with separately
+# provisioned least-privilege roles. Never use inherited connection strings.
+local_migration_password=$(secret)
+local_runtime_password=$(secret)
+export local_migration_password local_runtime_password
+docker exec -i -e local_migration_password -e local_runtime_password "$postgres_id" \
+  psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres <<'SQL'
+\getenv migration_secret local_migration_password
+\getenv runtime_secret local_runtime_password
+CREATE ROLE local_migrator LOGIN PASSWORD :'migration_secret';
+CREATE ROLE local_runtime LOGIN PASSWORD :'runtime_secret';
+CREATE DATABASE udm_local_candidate;
+REVOKE ALL ON DATABASE udm_local_candidate FROM PUBLIC;
+GRANT CONNECT ON DATABASE udm_local_candidate TO local_migrator, local_runtime;
+\connect udm_local_candidate
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+GRANT USAGE, CREATE ON SCHEMA public TO local_migrator;
+GRANT USAGE ON SCHEMA public TO local_runtime;
+SQL
+export UDM_MIGRATION_URL="postgresql://local_migrator:${local_migration_password}@127.0.0.1:${PROBE_PG_PORT}/udm_local_candidate"
+export UDM_DATABASE_URL="postgresql://local_runtime:${local_runtime_password}@127.0.0.1:${PROBE_PG_PORT}/udm_local_candidate"
+export UDM_REDIS_URL="redis://:${PROBE_REDIS_PASSWORD}@127.0.0.1:${PROBE_REDIS_PORT}/0"
+cd "$repo"
+npm run local:migrate
+npm run local:migrate
+(cd packages/database && node ../../node_modules/prisma/build/index.js migrate diff --config prisma.config.mjs --from-config-datasource --to-schema prisma/schema.prisma --exit-code)
+docker exec -i "$postgres_id" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d udm_local_candidate <<'SQL'
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO local_runtime;
+REVOKE ALL ON TABLE _prisma_migrations FROM local_runtime;
+SQL
+unset UDM_MIGRATION_URL local_migration_password local_runtime_password
+npm run durable:integration
+unset UDM_DATABASE_URL UDM_REDIS_URL
 docker rm -fv "$redis_id" "$postgres_id" >/dev/null
 redis_id=
 postgres_id=

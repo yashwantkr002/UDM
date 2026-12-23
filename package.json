@@ -2,7 +2,7 @@
   "name": "udm",
   "version": "0.0.0",
   "private": true,
-  "description": "Universal Media Downloader \u2014 monorepo foundation",
+  "description": "Universal Media Downloader — monorepo foundation",
   "packageManager": "npm@12.2.0",
   "engines": {
     "node": "26.15.0",
@@ -33,7 +33,12 @@
     "format:write": "biome format --write .",
     "quality:verify": "npm run lint && npm run format:check",
     "preview": "npm run build && npm run start --workspace @udm/preview",
-    "preview:test": "npm run test --workspace @udm/preview"
+    "preview:test": "npm run test --workspace @udm/preview",
+    "local:migrate": "npm run migrate --workspace @udm/database",
+    "local:durable": "npm run build && npm run durable --workspace @udm/preview",
+    "durable:test": "node --test packages/database/test/*.test.mjs packages/queue/test/*.test.mjs",
+    "durable:integration": "node --test apps/preview/test/durable.integration.mjs",
+    "local:start": "node scripts/start-local.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
@@ -44,5 +49,13 @@
     "typescript": "7.1.2",
     "vite": "8.4.5",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "@prisma/config@7.10.1": {
+      "effect": "3.22.6"
+    },
+    "prisma@7.10.1": {
+      "mysql2": "3.27.0"
+    }
   }
 }

@@ -57,8 +57,7 @@ const sharedHeaders = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 };
 
-export function createPreviewServer(media) {
-  const service = createJobService(media);
+export function createPreviewServer(media, service = createJobService(media)) {
   const pairingCode = randomBytes(18).toString('base64url');
   const pairingDigest = digest(pairingCode);
   let sessionDigest;
@@ -115,7 +114,7 @@ export function createPreviewServer(media) {
           paired = true;
           return send(
             200,
-            { demoUrl: DEMO_URL },
+            { demoUrl: DEMO_URL, storageMode: service.storageMode ?? 'memory' },
             {
               'Set-Cookie': `udm_local=${session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`,
             },
@@ -134,28 +133,28 @@ export function createPreviewServer(media) {
           throw new PreviewError('PAIR_REQUIRED', 401);
         }
         if (method === 'GET' && path === '/preview-api/session')
-          return send(200, { demoUrl: DEMO_URL });
+          return send(200, { demoUrl: DEMO_URL, storageMode: service.storageMode ?? 'memory' });
         if (method === 'GET' && path === '/preview-api/jobs')
-          return send(200, { jobs: service.list() });
+          return send(200, { jobs: await service.list() });
         if (method === 'POST' && path === '/preview-api/inspections') {
           const { url } = await json(req, ['url']);
-          return send(202, service.inspect(url, req.headers['idempotency-key']));
+          return send(202, await service.inspect(url, req.headers['idempotency-key']));
         }
         if (method === 'POST' && path === '/preview-api/downloads') {
           const { inspectionId, optionId } = await json(req, ['inspectionId', 'optionId']);
           return send(
             202,
-            service.download(inspectionId, optionId, req.headers['idempotency-key']),
+            await service.download(inspectionId, optionId, req.headers['idempotency-key']),
           );
         }
         const cancel = /^\/preview-api\/jobs\/([0-9a-f-]{36})\/cancel$/.exec(path);
         if (method === 'POST' && cancel) {
           await json(req, []);
-          return send(200, service.cancel(cancel[1]));
+          return send(200, await service.cancel(cancel[1]));
         }
         const asset = /^\/preview-api\/assets\/([0-9a-f-]{36})$/.exec(path);
         if (asset && method === 'GET') {
-          const { buffer, digest: sha } = service.asset(asset[1]);
+          const { buffer, digest: sha } = await service.asset(asset[1]);
           res.writeHead(200, {
             ...sharedHeaders,
             'Content-Type': 'application/octet-stream',
@@ -167,7 +166,7 @@ export function createPreviewServer(media) {
         }
         if (asset && method === 'DELETE') {
           await json(req, []);
-          service.remove(asset[1]);
+          await service.remove(asset[1]);
           return send(200, { deleted: true });
         }
         throw new PreviewError('NOT_FOUND', 404);
@@ -180,6 +179,8 @@ export function createPreviewServer(media) {
     },
   );
   server.maxConnections = 32;
-  server.on('close', () => service.stop());
+  server.on('close', () => {
+    Promise.resolve(service.stop()).catch(() => {});
+  });
   return { server, pairingCode, service };
 }
