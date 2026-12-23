@@ -40,10 +40,12 @@ Snapshot: 2026-12-23 (IST). Source: explicit approvals in the UDM design convers
 
 | ADR | CR | Decision | Design status | Verification |
 |---|---|---|---|---|
-| ADR-001 | CR-001 | Separate explicit policy-validated direct-media route; no generic fallback or disabled-extractor bypass | Locked | Planned (F02/F04) |
+| ADR-001 | CR-001 | Separate explicit policy-validated direct-media route; no generic fallback or disabled-extractor bypass | Locked | F02.07 routing verified in controlled tests. F04 content validation and transfer pending. |
 | ADR-002 | CR-018 | Exact verified foundation toolchain; staged later tool qualifications | Locked | F01 verified; later phase gates mandatory |
 | ADR-003 | CR-023 | Versioned regression catalog preserving AR/VER IDs and semantic mapping | Locked | F01 structural/phase-scope review accepted; later feature mapping reviews mandatory |
 | ADR-004 | F01-AD-001/002/003 | Per-file coverage floors, artifact retention, phased semantic review | Locked | Scoped technical qualification passed; merge gate separate |
+| [ADR-006](adr/ADR-006-URL-AND-SCOPED-PORT-CONTRACTS.md) | CR-002 | URL identity, routing and scoped ports | Locked | Controlled URL, SDK, registry and [routing tests](foundation/F02-MEDIA-ROUTING.md) passed. Live site and browser checks pending. |
+| [ADR-007](adr/ADR-007-NETWORK-DESTINATION-SECURITY.md) | CR-007 | Destination policy and connection-time enforcement | Locked | Controlled DNS, socket, TLS and redirect tests passed. Production resolver provenance and egress isolation pending. |
 
 Details: [ADR-001](adr/ADR-001-DIRECT-MEDIA-ROUTING.md); [ADR-002](adr/ADR-002-STAGED-TOOLCHAIN-QUALIFICATION.md); [ADR-003](adr/ADR-003-VERSIONED-REGRESSION-CATALOG.md); [remaining blockers](adr/CONSOLIDATION-REVIEW.md); [foundation readiness](foundation/FOUNDATION-PREFLIGHT.md).
 
