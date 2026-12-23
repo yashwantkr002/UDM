@@ -53,8 +53,8 @@ fi
 # Force a local daemon for the disposable containers.
 export DOCKER_HOST=unix:///var/run/docker.sock
 docker info --format '{{.ServerVersion}}'
-pg_image=postgres:18.7-bookworm
-redis_image=redis:8.12.2-trixie
+pg_image=postgres:18.7-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0
+redis_image=redis:8.12.2-trixie@sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71
 for image in "$pg_image" "$redis_image"; do
   docker pull "$image"
   docker image inspect --format '{{index .RepoDigests 0}}' "$image"
@@ -68,26 +68,43 @@ export POSTGRES_PASSWORD PROBE_RUNTIME_PASSWORD PROBE_REDIS_PASSWORD migrator_pa
 postgres_id=$(docker run -d -p 127.0.0.1::5432 -e POSTGRES_PASSWORD \
   -e POSTGRES_DB=qualification "$pg_image")
 unset POSTGRES_PASSWORD
-redis_id=$(docker run -d -p 127.0.0.1::6379 -e PROBE_REDIS_PASSWORD "$redis_image" \
-  sh -ec 'printf "requirepass %s\n" "$PROBE_REDIS_PASSWORD" > /tmp/probe.conf
-    exec docker-entrypoint.sh redis-server /tmp/probe.conf --appendonly yes --appendfsync always --maxmemory-policy noeviction')
+# Create the file once inside the private temporary directory. Redis reads the
+# same immutable configuration on both starts using the official entrypoint.
+printf 'requirepass %s\nappendonly yes\nappendfsync always\nmaxmemory-policy noeviction\n' \
+  "$PROBE_REDIS_PASSWORD" > redis.conf
+chmod 644 redis.conf
+redis_id=$(docker run -d -p 127.0.0.1::6379 \
+  --mount "type=bind,source=$work/redis.conf,target=/usr/local/etc/redis/redis.conf,readonly" \
+  "$redis_image" redis-server /usr/local/etc/redis/redis.conf)
+
+check_running() {
+  if [[ $(docker inspect --format '{{.State.Running}}' "$2") != true ]]; then
+    echo "FAIL: $1 stopped during $3" >&2
+    docker inspect --format 'exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' "$2" >&2
+    docker logs --tail 15 "$2" 2>&1 | sed -E 's/[a-fA-F0-9]{48}/[redacted]/g' >&2
+    return 1
+  fi
+}
 
 wait_for_services() {
   local i
   for i in {1..60}; do
+    check_running PostgreSQL "$postgres_id" "$1"
+    check_running Redis "$redis_id" "$1"
     if docker exec "$postgres_id" pg_isready -q -h 127.0.0.1 -U postgres -d qualification &&
-      docker exec "$redis_id" sh -ec 'REDISCLI_AUTH="$PROBE_REDIS_PASSWORD" redis-cli ping' | grep -qx PONG; then
+      REDISCLI_AUTH="$PROBE_REDIS_PASSWORD" docker exec -e REDISCLI_AUTH "$redis_id" redis-cli ping | grep -qx PONG; then
       PROBE_PG_PORT=$(docker port "$postgres_id" 5432/tcp | cut -d: -f2)
       PROBE_REDIS_PORT=$(docker port "$redis_id" 6379/tcp | cut -d: -f2)
       export PROBE_PG_PORT PROBE_REDIS_PORT
+      echo "PASS: PostgreSQL and Redis ready after $1"
       return 0
     fi
     sleep 1
   done
-  echo 'FAIL: disposable services did not become ready' >&2
+  echo "FAIL: services did not become ready after $1" >&2
   return 1
 }
-wait_for_services
+wait_for_services startup
 docker exec -i -e migrator_password -e PROBE_RUNTIME_PASSWORD "$postgres_id" \
   psql -X -q -v ON_ERROR_STOP=1 -U postgres -d qualification <<'SQL'
 \getenv migration_secret migrator_password
@@ -114,8 +131,9 @@ if [[ $code != 42 ]]; then
   echo "FAIL: expected controlled worker exit 42, got $code" >&2
   exit 1
 fi
-docker restart "$postgres_id" "$redis_id" >/dev/null
-wait_for_services
+docker stop --time 30 "$redis_id" "$postgres_id" >/dev/null
+docker start "$postgres_id" "$redis_id" >/dev/null
+wait_for_services restart
 node probe.mjs recover
 docker rm -fv "$redis_id" "$postgres_id" >/dev/null
 redis_id=
