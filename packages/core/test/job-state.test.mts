@@ -103,6 +103,13 @@ describe('F03.03 job state and dispatch', () => {
     });
   });
   test('rejects invalid time and expired creation', () => {
+    expect(createJob({ ...base, kind: 'wrong' } as unknown as NewJob, 0)).toEqual({
+      ok: false,
+      error: 'INVALID_JOB',
+    });
+    const sparse = Array<JobState['stage']>(2);
+    sparse[0] = 'downloading';
+    expect(createJob({ ...base, stages: sparse }, 0)).toEqual({ ok: false, error: 'INVALID_JOB' });
     expect(createJob(base, NaN)).toEqual({ ok: false, error: 'INVALID_TIME' });
     expect(createJob({ ...base, deadlineAt: Infinity }, 0)).toEqual({
       ok: false,
@@ -383,7 +390,10 @@ describe('F03.03 job state and dispatch', () => {
       recoveries: 1,
       checkpointId: id(9),
     });
-    expect(run(p, { ...recover, verifiedCheckpointId: null }, 60_000).status).toBe('failed');
+    expect(run(p, { ...recover, verifiedCheckpointId: null }, 60_000)).toMatchObject({
+      status: 'failed',
+      incident: 'checkpoint_unavailable',
+    });
     expect(run({ ...p, recoveries: 2 }, recover, 60_000).status).toBe('failed');
     const c = cancel(p);
     const recovered = run(c, recover, 60_000);

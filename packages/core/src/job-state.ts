@@ -64,6 +64,7 @@ export interface JobState extends JobIdentity {
     | 'cleanup_exhausted'
     | 'execution_permanent'
     | 'deadline_exhausted'
+    | 'checkpoint_unavailable'
     | null;
 }
 export interface NewJob extends JobIdentity {
@@ -108,12 +109,13 @@ export function createJob(input: NewJob, now: number): Result<JobState, JobError
   const first = input.stages[0];
   if (
     !first ||
+    (input.kind !== 'inspection' && input.kind !== 'download') ||
     !isJobId(input.jobId) ||
     !isJobId(input.ownerId) ||
     input.parentId === input.jobId ||
     (input.parentId !== null && !isJobId(input.parentId)) ||
     (input.kind === 'inspection' && input.resumable) ||
-    input.stages.some(
+    Array.from(input.stages).some(
       (stage, i) =>
         order.indexOf(stage) < 0 ||
         (i > 0 && order.indexOf(stage) <= order.indexOf(input.stages[i - 1] as JobStage)),
@@ -344,7 +346,9 @@ function failed(job: JobState, now: number, transient: boolean, recovery: boolea
       ? 'execution_permanent'
       : exhausted
         ? 'execution_exhausted'
-        : 'deadline_exhausted',
+        : job.status === 'pause_requested'
+          ? 'checkpoint_unavailable'
+          : 'deadline_exhausted',
   });
 }
 
