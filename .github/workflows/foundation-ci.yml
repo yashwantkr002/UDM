@@ -144,6 +144,18 @@ jobs:
         if: runner.os == 'Linux'
         run: UDM_BROWSER_EXECUTABLE="$(command -v google-chrome)" npm run browser:integration
 
+      - name: Verify owned dynamic page in installed Windows Chromium
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $chrome = Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'
+          $edge = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
+          if (Test-Path $chrome) { $env:UDM_BROWSER_EXECUTABLE = $chrome }
+          elseif (Test-Path $edge) { $env:UDM_BROWSER_EXECUTABLE = $edge }
+          else { throw 'No installed supported browser' }
+          npm run browser:integration
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Check working tree remains clean
         run: |
           git diff --exit-code

@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { randomUUID } from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import { PassThrough, Writable } from 'node:stream';
+import { createOwnedBrowser, DYNAMIC_DEMO_URL } from '@udm/browser-engine';
+import { createMediaService } from '../src/media.mjs';
+
+const operation = () => ({
+  operationId: randomUUID(),
+  startedAt: new Date().toISOString(),
+  deadlineAt: new Date(Date.now() + 3000).toISOString(),
+});
+
+test('private browser protocol is bounded, owned-page only and fails on malformed frames', async () => {
+  for (const malformed of [false, true]) {
+    const methods = [];
+    const diagnostics = [];
+    const media = createMediaService(
+      { browserExecutable: process.execPath },
+      {
+        createBrowser(options) {
+          return createOwnedBrowser({
+            ...options,
+            diagnostic: (code) => diagnostics.push(code),
+            launch(_exe, args, spawnOptions) {
+              assert.ok(args.includes('--remote-debugging-pipe'));
+              assert.ok(!args.some((a) => /no-sandbox|remote-debugging-port/.test(a)));
+              assert.equal(spawnOptions.shell, false);
+              assert.equal(spawnOptions.stdio.length, 5);
+              const child = new EventEmitter();
+              const output = new PassThrough();
+              const input = new Writable({
+                write(chunk, _encoding, callback) {
+                  const command = JSON.parse(chunk.toString().slice(0, -1));
+                  methods.push(command.method);
+                  callback();
+                  if (command.method === 'Browser.close') return;
+                  let result = {};
+                  if (command.method === 'Target.createTarget') result = { targetId: 'owned' };
+                  if (command.method === 'Target.attachToTarget') result = { sessionId: 'scope' };
+                  if (command.method === 'Page.navigate')
+                    assert.match(command.params.url, /^file:\/\/.*\/owned\.html$/);
+                  if (command.method === 'DOM.getDocument') result = { root: { nodeId: 1 } };
+                  if (command.method === 'DOM.querySelector') {
+                    assert.equal(command.params.selector, '#udm-ready');
+                    result = { nodeId: 2 };
+                  }
+                  if (command.method === 'DOM.getOuterHTML') {
+                    const data = ['480p', '720p', '1080p'].map((id) => ({
+                      id,
+                      source: `https://demo.udm.example/media/${id}.mp4`,
+                    }));
+                    result = {
+                      outerHTML: `<pre id="udm-ready">${Buffer.from(JSON.stringify(data)).toString('base64')}</pre>`,
+                    };
+                  }
+                  const frame = malformed
+                    ? 'bad\0'
+                    : `${JSON.stringify({ id: command.id, result })}\0`;
+                  output.write(frame.slice(0, 3));
+                  output.write(frame.slice(3));
+                },
+              });
+              child.stdio = [null, null, new PassThrough(), input, output];
+              child.stderr = child.stdio[2];
+              child.kill = () => true;
+              return child;
+            },
+          });
+        },
+      },
+    );
+    const result = await media.inspect(DYNAMIC_DEMO_URL, operation(), new AbortController().signal);
+    if (malformed) {
+      assert.equal(result.ok, false);
+      assert.deepEqual(diagnostics, ['BROWSER_PROTOCOL_INVALID']);
+    } else {
+      assert.ok(result.ok);
+      assert.deepEqual(
+        result.value.formats.map((f) => f.height),
+        [480, 720, 1080],
+      );
+      assert.deepEqual(methods, [
+        'Browser.getVersion',
+        'Target.createTarget',
+        'Target.attachToTarget',
+        'Page.navigate',
+        'DOM.getDocument',
+        'DOM.querySelector',
+        'DOM.getOuterHTML',
+        'Browser.close',
+      ]);
+      assert.deepEqual(diagnostics, []);
+    }
+  }
+});

@@ -40,10 +40,18 @@ function browserEnv() {
     if (allowed.has(key.toUpperCase())) env[key] = value;
   return env;
 }
-export function createOwnedBrowser({ executable, operation, signal, guard, diagnostic }) {
+export function createOwnedBrowser({
+  executable,
+  operation,
+  signal,
+  guard,
+  diagnostic,
+  launch = spawn,
+}) {
   let closed = false;
   let child;
   let used = false;
+  let cancelPending;
   // Trusted qualification hook: fixed classifications only, never raw browser logs.
   const report = (code) => {
     try {
@@ -52,7 +60,11 @@ export function createOwnedBrowser({ executable, operation, signal, guard, diagn
   };
   const abort = () => {
     closed = true;
+    cancelPending?.('BROWSER_REVOKED');
     child?.kill();
+    child?.stdio[3]?.destroy();
+    child?.stdio[4]?.destroy();
+    child?.stderr?.destroy();
   };
   const live = () => !closed && !signal.aborted && Date.now() < Date.parse(operation.deadlineAt);
   guard.onClose(abort);
@@ -77,59 +89,46 @@ export function createOwnedBrowser({ executable, operation, signal, guard, diagn
           if (ms <= 0) return denied();
           try {
             observation = await new Promise((resolve, reject) => {
-              let output = '';
               let stderr = '';
-              let settled = false;
-              let exited = false;
-              let exitCode;
-              const complete = () => {
-                if (settled) return;
-                settled = true;
+              let pending = '';
+              let bytes = 0;
+              let done = false;
+              let phase = 'START';
+              let id = 0;
+              const requests = new Map();
+              const fail = (code) => {
+                if (done) return;
+                done = true;
+                cancelPending = undefined;
                 clearTimeout(timer);
-                const payload = /<pre id="udm-ready">([A-Za-z0-9+/=]{1,8192})<\/pre>/.exec(
-                  output,
-                )?.[1];
-                if (exitCode === 0 && live() && payload) {
-                  resolve(Buffer.from(payload, 'base64').toString('utf8'));
-                } else {
-                  report(
-                    /No usable sandbox|Failed to move to new namespace|SUID sandbox/i.test(stderr)
-                      ? 'SANDBOX_UNAVAILABLE'
-                      : exitCode === 0
-                        ? 'OBSERVATION_MISSING'
-                        : 'BROWSER_EXIT_FAILED',
-                  );
-                  reject(new Error('No verified observation'));
-                }
+                report(code);
+                for (const request of requests.values()) request.reject(new Error(code));
+                requests.clear();
+                child?.kill();
+                child?.stdio[3]?.destroy();
+                child?.stdio[4]?.destroy();
+                child?.stderr?.destroy();
+                reject(new Error(code));
               };
-              const timer = setTimeout(() => {
-                if (exited) {
-                  // Some Chromium helper processes inherit pipes after the main
-                  // browser exits. Do not wait beyond the bounded operation.
-                  complete();
-                } else {
-                  settled = true;
-                  report(
+              const timer = setTimeout(
+                () =>
+                  fail(
                     /No usable sandbox|Failed to move to new namespace|SUID sandbox/i.test(stderr)
                       ? 'SANDBOX_UNAVAILABLE'
-                      : output
-                        ? 'BROWSER_TIMEOUT_WITH_OUTPUT'
-                        : 'BROWSER_TIMEOUT',
-                  );
-                  child?.kill();
-                  reject(new Error('Browser timeout'));
-                }
-                child?.stdout.destroy();
-                child?.stderr.destroy();
-              }, ms);
-              child = spawn(
+                      : `BROWSER_TIMEOUT_${phase}`,
+                  ),
+                ms,
+              );
+              cancelPending = fail;
+              // Private debugging pipes only (no TCP listener). Never expose
+              // arbitrary protocol commands or evaluated JavaScript to extractors.
+              child = launch(
                 executable,
                 [
                   '--headless',
                   '--disable-gpu',
                   '--disable-dev-shm-usage',
                   '--disable-default-apps',
-                  '--timeout=5000',
                   '--disable-background-networking',
                   '--disable-component-update',
                   '--disable-sync',
@@ -141,41 +140,125 @@ export function createOwnedBrowser({ executable, operation, signal, guard, diagn
                   '--proxy-bypass-list=<-loopback>',
                   '--host-resolver-rules=MAP * ~NOTFOUND',
                   `--user-data-dir=${join(directory, 'profile')}`,
-                  '--dump-dom',
-                  pathToFileURL(filename).href,
+                  '--remote-debugging-pipe',
+                  'about:blank',
                 ],
                 {
-                  stdio: ['ignore', 'pipe', 'pipe'],
+                  stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
                   windowsHide: true,
                   shell: false,
                   env: browserEnv(),
                 },
               );
               signal.addEventListener('abort', abort, { once: true });
-              child.stdout.on('data', (chunk) => {
-                if (output.length + chunk.length > 65536) {
-                  child?.kill();
-                  reject(new Error('Browser output limit'));
-                } else output += chunk.toString('utf8');
+              const input = child.stdio[3];
+              const output = child.stdio[4];
+              const command = (method, params = {}, sessionId) =>
+                new Promise((accept, decline) => {
+                  if (done || !live() || ++id > 64) {
+                    decline(new Error('Browser command limit'));
+                    return;
+                  }
+                  requests.set(id, { resolve: accept, reject: decline });
+                  input.write(
+                    `${JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) })}\0`,
+                    (error) => {
+                      if (error) fail('BROWSER_PIPE_WRITE_FAILED');
+                    },
+                  );
+                });
+              output.setEncoding('utf8');
+              output.on('data', (chunk) => {
+                bytes += Buffer.byteLength(chunk);
+                if (bytes > 1024 * 1024 || pending.length + chunk.length > 65536) {
+                  fail('BROWSER_OUTPUT_LIMIT');
+                  return;
+                }
+                pending += chunk;
+                while (true) {
+                  const end = pending.indexOf('\0');
+                  if (end === -1) break;
+                  const frame = pending.slice(0, end);
+                  pending = pending.slice(end + 1);
+                  try {
+                    const message = JSON.parse(frame);
+                    const request = requests.get(message?.id);
+                    if (!request) continue;
+                    requests.delete(message.id);
+                    if (message.error) request.reject(new Error('Browser command failed'));
+                    else request.resolve(message.result);
+                  } catch {
+                    fail('BROWSER_PROTOCOL_INVALID');
+                    return;
+                  }
+                }
               });
+              input.on('error', () => fail('BROWSER_PIPE_WRITE_FAILED'));
+              output.on('error', () => fail('BROWSER_PIPE_READ_FAILED'));
               child.stderr.on('data', (chunk) => {
                 if (stderr.length < 8192)
                   stderr += chunk.toString('utf8').slice(0, 8192 - stderr.length);
               });
-              child.once('error', (error) => {
-                settled = true;
-                report('BROWSER_SPAWN_FAILED');
-                clearTimeout(timer);
-                reject(error);
-              });
-              child.once('exit', (code) => {
-                exited = true;
-                exitCode = code;
-              });
-              child.once('close', (code) => {
-                exitCode = code;
-                complete();
-              });
+              child.once('error', () => fail('BROWSER_SPAWN_FAILED'));
+              child.once('exit', () =>
+                fail(
+                  /No usable sandbox|Failed to move to new namespace|SUID sandbox/i.test(stderr)
+                    ? 'SANDBOX_UNAVAILABLE'
+                    : `BROWSER_EXIT_${phase}`,
+                ),
+              );
+              (async () => {
+                try {
+                  await command('Browser.getVersion');
+                  phase = 'TARGET';
+                  const { targetId } = await command('Target.createTarget', { url: 'about:blank' });
+                  const { sessionId } = await command('Target.attachToTarget', {
+                    targetId,
+                    flatten: true,
+                  });
+                  phase = 'NAVIGATE';
+                  const navigation = await command(
+                    'Page.navigate',
+                    { url: pathToFileURL(filename).href },
+                    sessionId,
+                  );
+                  if (navigation.errorText) throw new Error('Owned navigation failed');
+                  phase = 'OBSERVATION';
+                  // DOM commands, not arbitrary script evaluation. A single
+                  // fixed selector identifies the project-owned readiness marker.
+                  for (let attempt = 0; attempt < 15; attempt++) {
+                    const { root } = await command('DOM.getDocument', { depth: 0 }, sessionId);
+                    const { nodeId } = await command(
+                      'DOM.querySelector',
+                      { nodeId: root.nodeId, selector: '#udm-ready' },
+                      sessionId,
+                    );
+                    if (nodeId) {
+                      const { outerHTML } = await command(
+                        'DOM.getOuterHTML',
+                        { nodeId },
+                        sessionId,
+                      );
+                      const payload = /^<pre id="udm-ready">([A-Za-z0-9+/=]{1,8192})<\/pre>$/.exec(
+                        outerHTML,
+                      )?.[1];
+                      if (!payload || !live()) throw new Error('Invalid observation');
+                      // Request clean shutdown before disposing this isolated profile.
+                      // No response is required from Browser.close itself.
+                      input.write(`${JSON.stringify({ id: ++id, method: 'Browser.close' })}\0`);
+                      done = true;
+                      cancelPending = undefined;
+                      clearTimeout(timer);
+                      resolve(Buffer.from(payload, 'base64').toString('utf8'));
+                      return;
+                    }
+                    await new Promise((ready) => setTimeout(ready, 100));
+                  }
+                  fail('BROWSER_OBSERVATION_MISSING');
+                } catch {
+                  fail(`BROWSER_COMMAND_${phase}`);
+                }
+              })();
             });
             return live() ? ok(undefined) : denied();
           } catch {
