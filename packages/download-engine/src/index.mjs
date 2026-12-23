@@ -89,8 +89,8 @@ export async function readRangedMedia(read, signal) {
 
 /** Bounded range transfer into an exclusive attempt-owned sink. Only the failed
  * interval is retried, using fresh network grants and the established validator.
- * No checkpoint is adopted by a different worker or lease. */
-export async function downloadRangedTo(selection, operation, signal, read, append) {
+ * A resumed prefix is accepted only through a trusted, verified storage port. */
+export async function downloadRangedTo(selection, operation, signal, read, append, resume) {
   if (!validSelection(selection) || selection.kind === 'demo')
     return extractionFailure('POLICY_DENIED');
   const chunk = 4_194_304;
@@ -99,8 +99,35 @@ export async function downloadRangedTo(selection, operation, signal, read, appen
   if (!Number.isFinite(deadline)) return extractionFailure('POLICY_DENIED');
   const stopped = () => signal.aborted || Date.now() >= deadline;
   const stop = () => extractionFailure(signal.aborted ? 'CANCELLED' : 'DEADLINE_EXCEEDED');
-  let etag;
-  for (let start = 0; start < selection.bytes; ) {
+  let etag,
+    initial = 0;
+  if (resume) {
+    if (
+      !Number.isSafeInteger(resume.offset) ||
+      resume.offset < chunk ||
+      resume.offset % chunk !== 0 ||
+      resume.offset >= selection.bytes ||
+      typeof resume.etag !== 'string' ||
+      !/^"[\x21\x23-\x7e]{1,128}"$/.test(resume.etag) ||
+      typeof resume.prefixDigest !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(resume.prefixDigest) ||
+      typeof resume.readPrefix !== 'function'
+    )
+      return extractionFailure('POLICY_DENIED');
+    let size = 0;
+    for await (const bytes of resume.readPrefix()) {
+      if (stopped()) return stop();
+      if (!(bytes instanceof Uint8Array) || !bytes.length || size + bytes.length > resume.offset)
+        return extractionFailure('POLICY_DENIED');
+      checksum.update(bytes);
+      size += bytes.length;
+    }
+    if (size !== resume.offset || checksum.copy().digest('hex') !== resume.prefixDigest)
+      return extractionFailure('POLICY_DENIED');
+    initial = size;
+    etag = resume.etag;
+  }
+  for (let start = initial; start < selection.bytes; ) {
     if (stopped()) return stop();
     const end = Math.min(start + chunk - 1, selection.bytes - 1);
     const request = { start, end, ...(etag ? { etag } : {}) };
@@ -127,7 +154,7 @@ export async function downloadRangedTo(selection, operation, signal, read, appen
       return extractionFailure('POLICY_DENIED');
     etag = range.etag;
     checksum.update(body);
-    await append(body, start);
+    await append(body, start, { etag, prefixDigest: checksum.copy().digest('hex') });
     start = end + 1;
   }
   if (stopped()) return stop();

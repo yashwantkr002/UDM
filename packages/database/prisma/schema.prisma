@@ -1,4 +1,4 @@
-// Candidate bounded local slice only. No hosted identity, resumable transfer or
+// Candidate bounded local slice only. No hosted identity, distributed transfer or
 // generic extractor schema is activated. See DURABLE-LOCAL.md.
 generator client {
   provider               = "prisma-client"
@@ -21,8 +21,23 @@ model Owner {
   jobs      Job[]
   scopes    CapacityScope[]
   receipts  IdempotencyRecord[]
+  workerRuns LocalWorkerRun[]
 
   @@map("owners")
+}
+
+// Local-only process identity registry. Never use this PID evidence across hosts/containers.
+model LocalWorkerRun {
+  id          String    @id @db.Uuid
+  ownerId     String    @map("owner_id") @db.Uuid
+  owner       Owner     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  scopeKey    String    @map("scope_key") @db.Char(64)
+  processId   Int       @map("process_id")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  retiredAt   DateTime? @map("retired_at") @db.Timestamptz(3)
+
+  @@index([ownerId, retiredAt])
+  @@map("local_worker_runs")
 }
 
 model Job {
@@ -256,6 +271,7 @@ model Artifact {
   status               String       @db.VarChar(20)
   bytes                BigInt
   digest               String       @db.Char(64)
+  checkpointEnvelope    Json?        @map("checkpoint_envelope")
   storageReservationId String       @unique @map("storage_reservation_id") @db.Uuid
   storageReservation   Reservation  @relation(fields: [storageReservationId, ownerId, jobId, attemptId, fence], references: [id, ownerId, jobId, attemptId, fence], onDelete: Restrict)
   output               OutputAsset?

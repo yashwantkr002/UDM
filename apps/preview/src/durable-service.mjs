@@ -70,13 +70,21 @@ export async function createDurableService({
           ? { ok: true, candidate: extraction.value }
           : { ok: false, error: extraction.error.code };
       } else if (work.kind === 'download' && work.stage === 'downloading') {
-        const download = await spool.writeChunks(work.artifact, async (append) => {
-          if (media.downloadTo)
-            return media.downloadTo(work.selection, operation, controller.signal, append);
-          const legacy = await media.download(work.selection, operation, controller.signal);
-          if (legacy.ok && !controller.signal.aborted) await append(legacy.value, 0);
-          return controller.signal.aborted ? { ok: false, error: { code: 'CANCELLED' } } : legacy;
-        });
+        const download = await spool.writeChunks(
+          work.artifact,
+          async (append, resume) => {
+            if (media.downloadTo)
+              return media.downloadTo(work.selection, operation, controller.signal, append, resume);
+            if (resume) return { ok: false, error: { code: 'POLICY_DENIED' } };
+            const legacy = await media.download(work.selection, operation, controller.signal);
+            if (legacy.ok && !controller.signal.aborted) await append(legacy.value, 0);
+            return controller.signal.aborted ? { ok: false, error: { code: 'CANCELLED' } } : legacy;
+          },
+          {
+            checkpoint: work.checkpoint,
+            saveCheckpoint: (checkpoint) => db.saveCheckpoint(work, checkpoint),
+          },
+        );
         result = download.ok ? { ok: true } : { ok: false, error: download.error.code };
       } else {
         if (work.kind === 'download') await spool.verify(work.artifact);
@@ -120,6 +128,7 @@ export async function createDurableService({
   }
   try {
     await db.initialize();
+    await db.registerWorker(spool.scopeKey);
     queue = await createLocalQueue({ redisUrl, ownerId, execute });
     const trigger = () => {
       if (!busy && !stopped) currentTick = tick();
@@ -141,7 +150,9 @@ export async function createDurableService({
       return result;
     }),
     asset: translate(async (id) => {
+      if (stopped) throw new PreviewError('DURABLE_OPERATION_FAILED', 503);
       const first = await db.asset(id);
+      if (stopped) throw new PreviewError('DURABLE_OPERATION_FAILED', 503);
       const asset = await spool.openVerified(first);
       try {
         const current = await db.asset(id);
@@ -167,6 +178,7 @@ export async function createDurableService({
         try {
           await currentTick;
           await queue.close();
+          if (spool.idle()) await db.retireWorker();
         } finally {
           await db.close();
         }

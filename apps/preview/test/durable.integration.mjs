@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { ok, err } from '@udm/contracts';
 import { once } from 'node:events';
-import { mkdtemp, rm, readdir } from 'node:fs/promises';
+import { mkdtemp, rm, readdir, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fork } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createLocalDatabase } from '@udm/database';
 import { createDurableService } from '../src/durable-service.mjs';
@@ -236,6 +238,115 @@ test('real PostgreSQL + BullMQ: durable replay, guarded handoff, download, proce
     await stop();
     await db?.close();
     await other?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('real process death resumes a fenced, committed range checkpoint without a duplicate storage charge', {
+  timeout: 90000,
+}, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'udm-resume-'));
+  const config = {
+    connectionString: process.env.UDM_DATABASE_URL,
+    redisUrl: process.env.UDM_REDIS_URL,
+    ownerId: randomUUID(),
+    masterKey: randomBytes(32).toString('base64url'),
+    directory,
+  };
+  const source = 'https://media.example/owned-checkpoint.mp4';
+  const variant = JSON.parse(
+    readFileSync(new URL('../fixtures/demo.json', import.meta.url), 'utf8'),
+  )[0];
+  const padding = Buffer.alloc(20971520);
+  padding.writeUInt32BE(padding.length);
+  padding.write('free', 4);
+  const bytes = Buffer.concat([Buffer.from(variant.base64, 'base64'), padding]);
+  const intervals = [];
+  const media = createMediaService(
+    { urls: [source] },
+    {
+      createReader: () =>
+        ok({
+          async read() {
+            return err({ code: 'RESPONSE_LIMIT' });
+          },
+          async readRange(url, _operation, _signal, range) {
+            assert.equal(url, source);
+            intervals.push(range);
+            const end = Math.min(range.end, bytes.length - 1);
+            return ok({
+              status: 206,
+              contentType: 'video/mp4',
+              body: bytes.subarray(range.start, end + 1),
+              range: { start: range.start, end, total: bytes.length, etag: '"owned-v1"' },
+            });
+          },
+        }),
+    },
+  );
+  let service, db, child;
+  try {
+    service = await createDurableService({ ...config, media });
+    const inspected = await service.inspect(source, randomUUID());
+    const found = await until(async () => {
+      const job = (await service.list()).find((j) => j.id === inspected.id);
+      return job?.inspection ? job : null;
+    });
+    await service.stop();
+    service = undefined;
+    db = createLocalDatabase(config);
+    const accepted = await db.download(found.id, found.inspection.options[0].id, randomUUID());
+    await db.close();
+    db = undefined;
+    child = fork(fileURLToPath(new URL('./helpers/checkpoint-worker.mjs', import.meta.url)), [], {
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    });
+    const exited = once(child, 'exit');
+    const checkpoint = once(child, 'message', { signal: AbortSignal.timeout(30000) });
+    child.send(config);
+    assert.deepEqual(await checkpoint, ['checkpoint-committed']);
+    const files = await readdir(directory);
+    assert.equal(files.length, 1);
+    const artifactName = files[0];
+    assert.equal((await stat(join(directory, artifactName))).size, 4194304);
+    // This process must not seize the active child's worker or partial file.
+    await assert.rejects(createDurableService({ ...config, media }), {
+      code: 'LOCAL_WORKER_ACTIVE',
+    });
+    assert.equal(child.kill('SIGKILL'), true);
+    await exited;
+    child = undefined;
+    intervals.length = 0;
+    service = await createDurableService({ ...config, media });
+    const completed = await until(async () => {
+      const job = (await service.list()).find((j) => j.id === accepted.id);
+      return ['completed', 'failed', 'expired', 'cancelled'].includes(job?.status) ? job : null;
+    });
+    assert.equal(completed.status, 'completed', completed.error);
+    assert.deepEqual(
+      intervals.map((r) => r.start),
+      [4194304, 8388608, 12582912, 16777216, 20971520],
+    );
+    assert.ok(intervals.every((r) => r.etag === '"owned-v1"'));
+    assert.deepEqual(await readdir(directory), [artifactName]);
+    const asset = await service.asset(accepted.id);
+    try {
+      const checksum = createHash('sha256');
+      for await (const chunk of asset.stream(0, asset.bytes - 1)) checksum.update(chunk);
+      assert.equal(checksum.digest('hex'), hash(bytes));
+    } finally {
+      await asset.close();
+    }
+    await service.remove(accepted.id);
+    await until(async () => (await readdir(directory)).length === 0);
+  } finally {
+    if (child) {
+      const end = once(child, 'exit').catch(() => {});
+      child.kill('SIGKILL');
+      if (child.exitCode === null && child.signalCode === null) await end;
+    }
+    await service?.stop();
+    await db?.close();
     await rm(directory, { recursive: true, force: true });
   }
 });

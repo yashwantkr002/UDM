@@ -108,7 +108,8 @@ export function checkSourceImports(root, modules) {
         target.replace(/^node:/, '') === builtin &&
         (builtin === 'crypto' ||
           (builtin === 'fs' && /\/(media|server|spool)\.mjs$/.test(from)) ||
-          (['fs/promises', 'path'].includes(builtin) && from === 'apps/preview/src/spool.mjs') ||
+          (['fs/promises', 'path', 'os'].includes(builtin) &&
+            from === 'apps/preview/src/spool.mjs') ||
           (['http', 'stream/promises'].includes(builtin) &&
             from === 'apps/preview/src/server.mjs'));
 

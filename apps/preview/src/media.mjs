@@ -485,7 +485,7 @@ export function createMediaService(
       });
     },
     download,
-    async downloadTo(selection, operation, signal, append) {
+    async downloadTo(selection, operation, signal, append, resume) {
       if (
         selection.bytes > BOUNDED_MEDIA_BYTES &&
         ['site', 'direct'].includes(selection.kind) &&
@@ -502,8 +502,10 @@ export function createMediaService(
           signal,
           (range) => reader.readRange(selection.source, operation, signal, range),
           append,
+          resume,
         );
       }
+      if (resume) return failure('POLICY_DENIED');
       const result = await download(selection, operation, signal);
       if (!result.ok) return result;
       if (signal.aborted) return failure('CANCELLED');

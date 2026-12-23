@@ -187,3 +187,113 @@ test('durable HTTP attachment streams ranges and releases handles on HEAD, 416 a
     }
   });
 });
+
+test('persistent checkpoint verifies prefix, discards an uncommitted tail and resumes at exact offset', async () => {
+  await withSpool(async (spool, dir) => {
+    const a = descriptor();
+    let checkpoint;
+    await assert.rejects(
+      spool.writeChunks(
+        a,
+        async (append) => {
+          await append(bytes.subarray(0, CHUNK), 0, {
+            etag: '"v1"',
+            prefixDigest: hash(bytes.subarray(0, CHUNK)),
+          });
+          // Tail got written but its DB transaction never committed.
+          await append(Buffer.alloc(53, 0xaa), CHUNK);
+          throw new Error('simulated interruption');
+        },
+        {
+          saveCheckpoint: (cp) => {
+            checkpoint = cp;
+          },
+        },
+      ),
+    );
+    assert.equal(checkpoint.offset, CHUNK);
+    assert.equal((await stat(join(dir, `${a.id}.mp4`))).size, CHUNK + 53);
+    const reopened = await createSpool(dir);
+    assert.equal(reopened.scopeKey, spool.scopeKey);
+    const calls = [];
+    const result = await reopened.writeChunks(
+      a,
+      (append, resume) =>
+        downloadRangedTo(
+          a,
+          operation(),
+          new AbortController().signal,
+          async (range) => {
+            calls.push(range);
+            assert.equal((await stat(join(dir, `${a.id}.mp4`))).size, range.start);
+            return respond(range);
+          },
+          append,
+          resume,
+        ),
+      { checkpoint },
+    );
+    assert.equal(result.ok, true);
+    assert.deepEqual(
+      calls.map((r) => r.start),
+      [CHUNK, CHUNK * 2],
+    );
+    assert.ok(calls.every((r) => r.etag === '"v1"'));
+    assert.deepEqual(await reopened.read(a), bytes);
+  });
+});
+
+test('resume rejects a corrupt checkpoint prefix, invalid validator or changed source', async () => {
+  await withSpool(async (spool) => {
+    for (const scenario of ['prefix', 'validator', 'source']) {
+      const a = descriptor();
+      let checkpoint;
+      await assert.rejects(
+        spool.writeChunks(
+          a,
+          async (append) => {
+            const prefix = bytes.subarray(0, CHUNK);
+            await append(scenario === 'prefix' ? Buffer.alloc(CHUNK) : prefix, 0, {
+              etag: '"v1"',
+              prefixDigest: hash(prefix),
+            });
+            throw new Error('interrupted');
+          },
+          {
+            saveCheckpoint: (cp) => {
+              checkpoint = cp;
+            },
+          },
+        ),
+      );
+      if (scenario === 'validator') checkpoint.etag = 'W/"v1"';
+      let calls = 0;
+      const resume = () =>
+        spool.writeChunks(
+          a,
+          (append, saved) =>
+            downloadRangedTo(
+              a,
+              operation(),
+              new AbortController().signal,
+              async (range) => {
+                calls++;
+                return respond(range, '"v2"');
+              },
+              append,
+              saved,
+            ),
+          { checkpoint },
+        );
+      if (scenario === 'source') {
+        assert.equal((await resume()).ok, false);
+        assert.equal(calls, 1);
+      } else {
+        await assert.rejects(resume());
+        assert.equal(calls, 0);
+      }
+      await assert.rejects(spool.openVerified(a));
+      await spool.remove(a.id);
+    }
+  });
+});

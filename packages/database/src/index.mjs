@@ -18,6 +18,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 const HEX = /^[0-9a-f]{64}$/;
 const MAX_BYTES = 33554432;
 const OUTSTANDING = 20n;
+const CHECKPOINT_INTERVAL = 4194304;
 const STORAGE = 33554432n; // existing installation quota is unchanged
 const TTL = 15 * 60_000;
 const DEADLINE = 5 * 60_000;
@@ -168,6 +169,44 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
   const adapter = new PrismaPg({ connectionString, max: 5, connectionTimeoutMillis: 5000 });
   const db = new PrismaClient({ adapter });
   const workerId = id();
+  let registered = false;
+
+  // ESRCH alone proves the PID no longer exists in this local OS context.
+  // Permission failures and PID reuse keep the old run fenced/charged.
+  function processAbsent(pid) {
+    try {
+      process.kill(pid, 0);
+      return false;
+    } catch (e) {
+      return e.code === 'ESRCH';
+    }
+  }
+  async function activeWorker(tx) {
+    return tx.localWorkerRun.findFirst({ where: { ownerId, retiredAt: null } });
+  }
+  async function requireWorker(tx) {
+    const active = await activeWorker(tx);
+    if (active?.id !== workerId || !registered) fail('WORKER_NOT_REGISTERED');
+  }
+  function checkedCheckpoint(cp, artifact, plan) {
+    if (
+      !cp ||
+      cp.planId !== plan.id ||
+      cp.revision !== plan.revision.toString() ||
+      cp.expectedDigest !== artifact.digest ||
+      cp.expectedBytes !== Number(artifact.bytes) ||
+      !Number.isSafeInteger(cp.offset) ||
+      cp.offset < CHECKPOINT_INTERVAL ||
+      cp.offset >= Number(artifact.bytes) ||
+      cp.offset % CHECKPOINT_INTERVAL !== 0 ||
+      typeof cp.etag !== 'string' ||
+      !/^"[\x21\x23-\x7e]{1,128}"$/.test(cp.etag) ||
+      typeof cp.prefixDigest !== 'string' ||
+      !HEX.test(cp.prefixDigest)
+    )
+      fail('INVALID_CHECKPOINT');
+    return { offset: cp.offset, etag: cp.etag, prefixDigest: cp.prefixDigest };
+  }
 
   async function clock(tx) {
     const [r] = await tx.$queryRaw`SELECT clock_timestamp() AS instant`;
@@ -546,6 +585,113 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
         }
       });
     },
+    // Trusted local composition only; no HTTP route for registering or retiring workers.
+    async registerWorker(scopeKey) {
+      if (typeof scopeKey !== 'string' || !HEX.test(scopeKey) || registered)
+        fail('INVALID_WORKER_SCOPE');
+      await transaction(async (tx) => {
+        const previous = await tx.localWorkerRun.findFirst({ where: { ownerId } });
+        if (previous && previous.scopeKey !== scopeKey) fail('WORKER_SCOPE_CHANGED');
+        const active = await activeWorker(tx);
+        if (active) {
+          if (!processAbsent(active.processId)) fail('LOCAL_WORKER_ACTIVE');
+          await tx.localWorkerRun.update({
+            where: { id: active.id },
+            data: { retiredAt: date(await clock(tx)) },
+          });
+        }
+        await tx.localWorkerRun.create({
+          data: {
+            id: workerId,
+            ownerId,
+            scopeKey,
+            processId: process.pid,
+            createdAt: date(await clock(tx)),
+          },
+        });
+      });
+      registered = true;
+    },
+    async retireWorker() {
+      if (!registered) return;
+      await transaction(async (tx) => {
+        await requireWorker(tx);
+        const live = await tx.jobLease.count({ where: { ownerId, workerId } });
+        if (live) fail('LOCAL_WORKER_ACTIVE');
+        await tx.localWorkerRun.update({
+          where: { id: workerId },
+          data: { retiredAt: date(await clock(tx)) },
+        });
+      });
+      registered = false;
+    },
+    async saveCheckpoint(claim, checkpoint) {
+      return transaction(async (tx) => {
+        await requireWorker(tx);
+        const r = await row(tx, claim.guard.jobId);
+        const before = state(r),
+          g = claim.guard,
+          instant = await clock(tx);
+        if (
+          !before.lease ||
+          before.stage !== 'downloading' ||
+          before.status !== 'running' ||
+          before.lease.workerId !== workerId ||
+          g.workerId !== workerId ||
+          g.ownerId !== ownerId ||
+          g.attemptId !== before.lease.attemptId ||
+          g.fence !== before.fence ||
+          g.version !== before.version ||
+          g.generation !== before.generation ||
+          instant >= before.lease.expiresAt ||
+          !r.plan?.envelope ||
+          millis(r.plan.expiresAt) <= instant
+        )
+          fail('STALE_LEASE');
+        const a = await tx.artifact.findFirst({
+          where: {
+            id: claim.artifact.id,
+            ownerId,
+            jobId: r.id,
+            attemptId: g.attemptId,
+            fence: g.fence,
+            status: 'staged',
+            storageReservation: { status: 'held' },
+          },
+        });
+        if (!a || a.digest !== r.plan.digest || a.bytes !== r.plan.expectedBytes)
+          fail('ARTIFACT_UNAVAILABLE');
+        const plan = r.plan;
+        const selection = codec.open(plan.id, 'plan', plan.envelope);
+        if (
+          !['direct', 'site'].includes(selection.kind) ||
+          selection.bytes <= 8388608 ||
+          selection.bytes !== Number(a.bytes) ||
+          selection.digest !== a.digest
+        )
+          fail('INVALID_CHECKPOINT');
+        const cp = {
+          ...checkpoint,
+          planId: plan.id,
+          revision: plan.revision.toString(),
+          expectedBytes: Number(a.bytes),
+          expectedDigest: a.digest,
+        };
+        const saved = checkedCheckpoint(cp, a, plan);
+        const prior = a.checkpointEnvelope
+          ? checkedCheckpoint(codec.open(a.id, 'checkpoint', a.checkpointEnvelope), a, plan)
+          : null;
+        if (
+          saved.offset !== (prior?.offset ?? 0) + CHECKPOINT_INTERVAL ||
+          (prior && saved.etag !== prior.etag)
+        )
+          fail('INVALID_CHECKPOINT');
+        await tx.artifact.update({
+          where: { id: a.id },
+          data: { checkpointEnvelope: codec.seal(a.id, 'checkpoint', cp) },
+        });
+      });
+    },
     inspect(url, key) {
       const parsed = analyzeUrl(url);
       if (!parsed.ok) fail('INVALID_URL', 400);
@@ -638,6 +784,9 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
     async claim(message) {
       try {
         return await transaction(async (tx) => {
+          const currentWorker = await activeWorker(tx);
+          if (currentWorker || registered) await requireWorker(tx);
+          else if (await tx.localWorkerRun.count({ where: { ownerId } })) return null;
           const r = await row(tx, message.jobId),
             before = state(r);
           const dispatch = await tx.outboxEvent.findFirst({
@@ -673,31 +822,88 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
           } else if (next.stage === 'downloading') {
             if (!r.plan?.envelope || millis(r.plan.expiresAt) <= instant) fail('SELECTION_EXPIRED');
             const selection = codec.open(r.plan.id, 'plan', r.plan.envelope);
-            const held = await reservation(
-              tx,
-              'storage_bytes',
-              r.id,
-              r.plan.expectedBytes,
-              next.lease.attemptId,
-              next.fence,
-            );
-            const artifact = await tx.artifact.create({
-              data: {
-                id: id(),
-                ownerId,
-                jobId: r.id,
-                attemptId: next.lease.attemptId,
-                fence: next.fence,
-                status: 'staged',
-                bytes: r.plan.expectedBytes,
-                digest: r.plan.digest,
-                storageReservationId: held.id,
-              },
-            });
-            work = {
-              selection,
-              artifact: { id: artifact.id, bytes: Number(artifact.bytes), digest: artifact.digest },
-            };
+            const prior =
+              registered &&
+              (await tx.artifact.findFirst({
+                where: {
+                  ownerId,
+                  jobId: r.id,
+                  status: 'staged',
+                  checkpointEnvelope: { not: dbNull },
+                  attempt: { status: 'abandoned' },
+                  storageReservation: { status: 'held' },
+                },
+                include: { attempt: true },
+                orderBy: { fence: 'desc' },
+              }));
+            if (prior) {
+              const retired = await tx.localWorkerRun.findFirst({
+                where: { id: prior.attempt.workerId, ownerId, retiredAt: { not: null } },
+              });
+              if (
+                !retired ||
+                prior.bytes !== r.plan.expectedBytes ||
+                prior.digest !== r.plan.digest
+              )
+                fail('INVALID_CHECKPOINT');
+              const checkpoint = checkedCheckpoint(
+                codec.open(prior.id, 'checkpoint', prior.checkpointEnvelope),
+                prior,
+                r.plan,
+              );
+              // The old run is proven stopped. Rebind the existing charged storage
+              // reservation; the composite artifact FK cascades the new attempt/fence.
+              await tx.reservation.update({
+                where: { id: prior.storageReservationId },
+                data: { attemptId: next.lease.attemptId, fence: next.fence },
+              });
+              const adopted = await tx.artifact.findFirst({
+                where: {
+                  id: prior.id,
+                  ownerId,
+                  jobId: r.id,
+                  attemptId: next.lease.attemptId,
+                  fence: next.fence,
+                  status: 'staged',
+                },
+              });
+              if (!adopted) fail('ARTIFACT_UNAVAILABLE');
+              work = {
+                selection,
+                checkpoint,
+                artifact: { id: adopted.id, bytes: Number(adopted.bytes), digest: adopted.digest },
+              };
+            } else {
+              const held = await reservation(
+                tx,
+                'storage_bytes',
+                r.id,
+                r.plan.expectedBytes,
+                next.lease.attemptId,
+                next.fence,
+              );
+              const artifact = await tx.artifact.create({
+                data: {
+                  id: id(),
+                  ownerId,
+                  jobId: r.id,
+                  attemptId: next.lease.attemptId,
+                  fence: next.fence,
+                  status: 'staged',
+                  bytes: r.plan.expectedBytes,
+                  digest: r.plan.digest,
+                  storageReservationId: held.id,
+                },
+              });
+              work = {
+                selection,
+                artifact: {
+                  id: artifact.id,
+                  bytes: Number(artifact.bytes),
+                  digest: artifact.digest,
+                },
+              };
+            }
           } else {
             const a = await tx.artifact.findFirst({
               where: { jobId: r.id, ownerId, status: 'verified' },
@@ -730,6 +936,7 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
           before = state(r),
           instant = await clock(tx);
         const g = claim.guard;
+        if (g.workerId !== workerId) return false;
         if (
           !before.lease ||
           g.attemptId !== before.lease.attemptId ||
@@ -835,7 +1042,7 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
               fence: g.fence,
               status: 'staged',
             },
-            data: { status: 'verified' },
+            data: { status: 'verified', checkpointEnvelope: dbNull },
           });
           if (a.count !== 1) fail('ARTIFACT_UNAVAILABLE');
         } else {
@@ -873,12 +1080,33 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
     async sweep() {
       return transaction(async (tx) => {
         const instant = await clock(tx);
+        if (await activeWorker(tx)) await requireWorker(tx);
+        const retired = registered
+          ? await tx.$queryRaw`SELECT w.id FROM local_worker_runs w
+            WHERE w.owner_id = ${ownerId}::uuid AND w.retired_at IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM job_attempts a
+                WHERE a.owner_id = w.owner_id AND a.worker_id = w.id
+                  AND (EXISTS (SELECT 1 FROM job_leases l WHERE l.attempt_id = a.id)
+                    OR EXISTS (SELECT 1 FROM resource_reservations r
+                      WHERE r.attempt_id = a.id AND r.status = 'reclaim_pending')
+                    OR EXISTS (SELECT 1 FROM artifacts f
+                      WHERE f.attempt_id = a.id AND f.status = 'staged'))
+              )`
+          : [];
+        if (registered) await requireWorker(tx);
+        const retiredIds = new Set(retired.map((w) => w.id));
         const rows = await tx.job.findMany({
           where: {
             ownerId,
             OR: [
-              { deadlineAt: { lte: date(instant) }, status: { in: ['queued', 'running'] } },
+              {
+                deadlineAt: { lte: date(instant) },
+                status: { in: ['queued', 'running', 'retry_wait'] },
+              },
               { lease: { expiresAt: { lte: date(instant) } } },
+              { lease: { workerId: { in: [...retiredIds] } } },
+              { status: 'retry_wait', retryAt: { lte: date(instant) } },
               { status: 'cancel_requested', lease: null },
             ],
           },
@@ -887,28 +1115,83 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
           orderBy: { id: 'asc' },
         });
         for (const r of rows) {
-          const before = state(await row(tx, r.id));
-          if (before.lease && before.lease.expiresAt <= instant) {
+          const current = await row(tx, r.id);
+          const before = state(current);
+          const ceased = before.lease && retiredIds.has(before.lease.workerId);
+          if (before.lease && (ceased || before.lease.expiresAt <= instant)) {
             const recovered = transitionJob(
               before,
-              { type: 'recover', verifiedCheckpointId: null },
+              before.lease.expiresAt <= instant
+                ? { type: 'recover', verifiedCheckpointId: null }
+                : { type: 'relinquish', guard: guard(before), verifiedCheckpointId: null },
               instant,
             );
             if (!recovered.ok) continue;
-            await tx.jobAttempt.update({
-              where: { id: before.lease.attemptId },
-              data: { status: 'abandoned', finishedAt: date(instant) },
-            });
-            await tx.jobLease.delete({ where: { jobId: r.id } });
-            // Keep physical resources chargeable when process cessation is unproved.
-            await tx.reservation.updateMany({
-              where: { attemptId: before.lease.attemptId, ownerId, status: 'held' },
-              data: { status: 'reclaim_pending' },
-            });
+            if (ceased) {
+              await closeAttempt(tx, before, 'abandoned', instant);
+              // Only a checkpoint belonging to an immutable live plan remains staged.
+              // All other old partials become reclaimable with their storage charge held.
+              const checkpoint =
+                recovered.value.status === 'retry_wait' &&
+                before.stage === 'downloading' &&
+                current.plan?.envelope &&
+                millis(current.plan.expiresAt) > instant
+                  ? await tx.artifact.findFirst({
+                      where: {
+                        ownerId,
+                        jobId: r.id,
+                        attemptId: before.lease.attemptId,
+                        fence: before.fence,
+                        status: 'staged',
+                        checkpointEnvelope: { not: dbNull },
+                        storageReservation: { status: 'held' },
+                      },
+                    })
+                  : null;
+              let keep = null;
+              if (checkpoint) {
+                try {
+                  if (
+                    checkpoint.bytes === current.plan.expectedBytes &&
+                    checkpoint.digest === current.plan.digest
+                  ) {
+                    checkedCheckpoint(
+                      codec.open(checkpoint.id, 'checkpoint', checkpoint.checkpointEnvelope),
+                      checkpoint,
+                      current.plan,
+                    );
+                    keep = checkpoint.id;
+                  }
+                } catch {
+                  /* corrupt checkpoint cannot be adopted */
+                }
+              }
+              await tx.artifact.updateMany({
+                where: {
+                  ownerId,
+                  jobId: r.id,
+                  attemptId: before.lease.attemptId,
+                  status: 'staged',
+                  ...(keep ? { id: { not: keep } } : {}),
+                },
+                data: { status: 'deleting', checkpointEnvelope: dbNull },
+              });
+            } else {
+              await tx.jobAttempt.update({
+                where: { id: before.lease.attemptId },
+                data: { status: 'abandoned', finishedAt: date(instant) },
+              });
+              await tx.jobLease.delete({ where: { jobId: r.id } });
+              // Never adopt an unknown or potentially live worker's staged file.
+              await tx.reservation.updateMany({
+                where: { attemptId: before.lease.attemptId, ownerId, status: 'held' },
+                data: { status: 'reclaim_pending' },
+              });
+            }
             await persist(tx, before, recovered.value, 'lease_lost', instant, {
               error: 'LEASE_LOST',
             });
-            if (recovered.value.status === 'retry_wait') {
+            if (!ceased && recovered.value.status === 'retry_wait') {
               const terminal = value(
                 transitionJob(
                   recovered.value,
@@ -922,6 +1205,9 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
               );
               await persist(tx, recovered.value, terminal, 'retry_disabled', instant);
             }
+          } else if (!before.lease && before.status === 'retry_wait' && before.retryAt <= instant) {
+            const next = value(transitionJob(before, { type: 'retry_due' }, instant));
+            await persist(tx, before, next, 'retry_due', instant, { error: null });
           } else if (!before.lease && before.status === 'cancel_requested') {
             // No active execution at a handoff; cancel_requested requires a
             // cleanup lease. If an abandoned attempt remains charged, defer.
@@ -952,6 +1238,35 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
             if (next.ok) await persist(tx, before, next.value, 'expired', instant);
           }
         }
+        // A previously expired run may only become provably stopped on a later
+        // startup. Reclaim its terminal resources then, never while it is live.
+        if (retiredIds.size) {
+          const abandoned = await tx.jobAttempt.findMany({
+            where: {
+              ownerId,
+              workerId: { in: [...retiredIds] },
+              status: 'abandoned',
+              reservations: { some: { status: 'reclaim_pending' } },
+            },
+            take: 20,
+          });
+          for (const attempt of abandoned) {
+            await release(tx, attempt.jobId, 'execution', instant, attempt.id);
+            await tx.artifact.updateMany({
+              where: { ownerId, jobId: attempt.jobId, attemptId: attempt.id, status: 'staged' },
+              data: { status: 'deleting', checkpointEnvelope: dbNull },
+            });
+            await tx.reservation.updateMany({
+              where: {
+                ownerId,
+                attemptId: attempt.id,
+                status: 'reclaim_pending',
+                scope: { resource: 'storage_bytes' },
+              },
+              data: { status: 'held' },
+            });
+          }
+        }
         await tx.mediaSource.updateMany({
           where: { ownerId, expiresAt: { lte: date(instant) }, envelope: { not: dbNull } },
           data: { envelope: dbNull },
@@ -973,6 +1288,11 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
                 attempt: { status: { in: ['failed', 'cancelled', 'completed'] } },
               },
               { status: 'deleting' },
+              {
+                job: { status: { in: ['failed', 'cancelled', 'expired'] } },
+                output: null,
+                attempt: { status: 'abandoned', workerId: { in: [...retiredIds] } },
+              },
             ],
           },
           take: 20,
@@ -989,7 +1309,10 @@ export function createLocalDatabase({ connectionString, ownerId, masterKey }) {
         });
         if (!a) return;
         await tx.$queryRaw`SELECT id FROM resource_capacity_scopes WHERE owner_id = ${ownerId}::uuid AND resource = 'storage_bytes' FOR UPDATE`;
-        await tx.artifact.update({ where: { id: a.id }, data: { status: 'deleted' } });
+        await tx.artifact.update({
+          where: { id: a.id },
+          data: { status: 'deleted', checkpointEnvelope: dbNull },
+        });
         await tx.reservation.updateMany({
           where: {
             id: a.storageReservationId,

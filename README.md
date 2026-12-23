@@ -42,3 +42,6 @@ Use one version-controlled docs/MASTER-TRACKER.md. Keep IDs stable. Add a dated 
 For the disk-backed durable transfer candidate, interrupted-range retry, verified
 file streaming, and explicit operator live-source qualification, see
 [Disk transfer and client boundary](docs/foundation/DISK-TRANSFER-CANDIDATE.md).
+
+For the single-machine durable crash-resume candidate and additive migration,
+see [Local checkpoint and recovery guide](docs/foundation/LOCAL-CHECKPOINT-CANDIDATE.md).
