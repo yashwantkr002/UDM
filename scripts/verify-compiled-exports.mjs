@@ -115,7 +115,13 @@ await assert.rejects(import('@udm/core/dist/extraction-ports.js'), {
 console.log('PASS: SDK public exports and private implementation paths');
 
 const registry = await import('@udm/extractors');
-assert.deepEqual(Object.keys(registry), ['createExtractorRegistry']);
+assert.deepEqual(Object.keys(registry), [
+  'archiveRegistration',
+  'createExtractorRegistry',
+  'nasaRegistration',
+]);
+assert.equal(registry.archiveRegistration.metadata.id, 'internet-archive');
+assert.equal(registry.nasaRegistration.metadata.id, 'nasa-media');
 const empty = registry.createExtractorRegistry([], { revision: 1, entries: [] });
 assert.ok(empty.ok);
 assert.equal(empty.value.reader.snapshot().resolve(url.value).error.code, 'UNREGISTERED_HOST');
@@ -136,3 +142,16 @@ for (const name of ['media-router', 'routing-policy']) {
   });
 }
 console.log('PASS: public media router and private route policy implementation');
+
+for (const [name, exports] of [
+  ['browser-engine', ['DYNAMIC_DEMO_URL', 'createOwnedBrowser']],
+  ['media-engine', ['formatLabel', 'normalizeFormats', 'probeMp4']],
+  ['download-engine', ['describeMedia', 'downloadVerified', 'hash']],
+]) {
+  const entry = await import(`@udm/${name}`);
+  assert.deepEqual(Object.keys(entry), exports);
+  await assert.rejects(import(`@udm/${name}/src/index.mjs`), {
+    code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+  });
+}
+console.log('PASS: bounded engine public entrypoints and private paths');
