@@ -95,4 +95,4 @@ reject('api', /^\| API-053 .*$/m, '', /Incomplete API catalog/);
 reject('lld', 'running -> completed', 'running -> queued | completed', /changed for running/);
 reject('lld', 'terminal (immutable)', 'queued', /changed for completed/);
 reject('lld', 'cancel_requested -> cancelled', 'cancel_requested -> paused', /changed for cancel/);
-console.log('PASS: nine drift checks. Database and queue qualification is pending.');
+console.log('PASS: nine drift checks. Service qualification runs separately.');

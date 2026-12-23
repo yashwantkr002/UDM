@@ -1,6 +1,6 @@
 # F03.01 — Persistence and job control review
 
-**Group A approved and locked on 2026-12-23 IST. F03.02 in progress.** F02 merged through [PR #2](https://github.com/yashwantkr002/UDM/pull/2) at [601ceab](https://github.com/yashwantkr002/UDM/commit/601ceab1092981e2fc1a9dba463ea477bcd79902). [Post-merge CI 51239721974](https://github.com/yashwantkr002/UDM/actions/runs/51239721974) passed on both required runners with 233 compiled tests and the same 233 source tests per runner. Deployment egress, live site access and real transfers remain gated.
+**Group A approved and locked on 2026-12-23 IST. F03.02 passed in controlled scope.** F02 merged through [PR #2](https://github.com/yashwantkr002/UDM/pull/2) at [601ceab](https://github.com/yashwantkr002/UDM/commit/601ceab1092981e2fc1a9dba463ea477bcd79902). [Post-merge CI 51239721974](https://github.com/yashwantkr002/UDM/actions/runs/51239721974) passed on both required runners with 233 compiled tests and the same 233 source tests per runner. Deployment egress, live site access and real transfers remain gated.
 
 ## Approved first group
 
@@ -39,16 +39,16 @@ Run `npm run f03:verify` from the repository root. It requires Node and the chec
 | Step | Work and entry condition | Exit evidence |
 | --- | --- | --- |
 | F03.01 | Catalog integrity, design review, infrastructure prerequisites | [Baseline CI passed](https://github.com/yashwantkr002/UDM/actions/runs/51241104428). Owner approved group A. |
-| F03.02 | Qualify the F03 toolchain under ADR-002. This is independent of the product schema. | Record exact versions and lockfile, clean installation, disposable PostgreSQL and Redis checks, Prisma migration and client smoke tests, BullMQ enqueue, redelivery and restart evidence |
+| F03.02 | Qualify the F03 toolchain under ADR-002. This is independent of the product schema. | [Passed for isolated clients and Linux services](F03-TOOLCHAIN-QUALIFICATION.md). Real workspace checks remain required when adapters are added. |
 | F03.03 | Implement pure job state, command and transaction ports with injected time and IDs | Deterministic transition, replay, race and module-boundary tests. No live adapter claim |
 | F03.04 | After B and relevant C decisions, review physical schema and additive migrations, then implement owner, job, inspection and capacity integrity | Real PostgreSQL composite ownership, constraints, transaction rollback, locking, empty database and upgrade tests |
 | F03.05 | Integrate queue, outbox, leases and fenced recovery using the qualified adapters | Independent workers, duplicate delivery, lost acknowledgement, crash and cleanup evidence |
 | F03.06 | Complete approved scoped authentication, inspection and job command contracts with group D | Runtime validators, OpenAPI consistency, authorization, idempotency, session and redaction tests |
 | F03.07 | Verify combined phase scope | Two-platform CI, infrastructure evidence, reviewed catalog links and protected merge review |
 
-## F03.02 prerequisites
+## F03.02 qualification
 
-Keep the existing Node 26.15.0 and npm 12.2.0 baseline unless a reviewed qualification change is needed. The current dependency lock provides the F01/F02 toolchain. PostgreSQL, Prisma, Redis and BullMQ are selected technologies. Exact versions and runtime compatibility remain unqualified. Do not infer compatibility from a package installation.
+[Recorded scope and exact pins](F03-TOOLCHAIN-QUALIFICATION.md) use the existing Node 26.15.0 and npm 12.2.0 baseline. The isolated test lock stays separate from the application. Recheck the integrated dependencies before activating real adapters.
 
 Record server build or pinned image identity, CLI and client versions, applicable driver and adapter versions, platform and architecture, lockfile revision and actual commands. Use disposable isolated services per run, separate migration and application privileges and synthetic data. Exercise database create, migrate, reconnect, transactional rollback, queue acknowledgement, redelivery and teardown. Never test against user data or print connection credentials. Report the client OS and service host separately. A green foundation job alone cannot qualify services.
 
