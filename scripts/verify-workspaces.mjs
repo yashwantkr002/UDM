@@ -9,6 +9,9 @@ const rootManifest = readJson('package.json');
 const lock = readJson('package-lock.json');
 const workspaces = [
   { name: '@udm/preview', path: 'apps/preview' },
+  { name: '@udm/browser-engine', path: 'packages/browser-engine' },
+  { name: '@udm/download-engine', path: 'packages/download-engine' },
+  { name: '@udm/media-engine', path: 'packages/media-engine' },
   { name: '@udm/database', path: 'packages/database' },
   { name: '@udm/queue', path: 'packages/queue' },
   { name: '@udm/contracts', path: 'packages/contracts' },

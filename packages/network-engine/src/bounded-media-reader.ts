@@ -66,7 +66,7 @@ export function createBoundedMediaReader(
   ): Promise<Result<BoundedMediaResponse, NetworkPolicyFailure>> {
     if (!(cancellation instanceof AbortSignal)) return deny('INVALID_SCOPE');
     if (!resources.has(url)) return deny('POLICY_DENIED');
-    const purpose = guard ? 'direct-inspection' : 'download';
+    const purpose = guard ? guard.purpose : 'download';
     const authority = createAttemptAuthority(
       {
         routeId: 'preview-direct',

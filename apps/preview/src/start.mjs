@@ -7,6 +7,8 @@ try {
   if (!Array.isArray(urls) || !Array.isArray(denyCidrs)) throw new Error('Invalid preview policy.');
   const media = createMediaService({
     urls,
+    sites: JSON.parse(process.env.UDM_PREVIEW_SITES ?? '[]'),
+    browserExecutable: process.env.UDM_BROWSER_EXECUTABLE,
     dnsAddress: process.env.UDM_PREVIEW_DNS,
     dnsPort: Number(process.env.UDM_PREVIEW_DNS_PORT ?? 53),
     denyCidrs,

@@ -38,6 +38,7 @@ export interface NetworkPort {
 export interface BrowserSession {
   navigate(requestUrl: string): Promise<ExtractionResult<void>>;
   waitFor(readyId: string): Promise<ExtractionResult<void>>;
+  readObservation?(readyId: string): Promise<ExtractionResult<string>>;
 }
 
 export interface BrowserPort {
@@ -118,6 +119,28 @@ function restrictedBrowser(
         const lease: BrowserSession = {
           navigate: (url) =>
             allowedUrl(url) ? call(() => page.navigate(url)) : Promise.resolve(denied()),
+          async readObservation(id) {
+            if (
+              !open ||
+              !live() ||
+              typeof id !== 'string' ||
+              !/^[a-z][a-z0-9-]{0,63}$/.test(id) ||
+              !page.readObservation
+            )
+              return denied();
+            try {
+              const outcome = await page.readObservation(id);
+              return open &&
+                live() &&
+                outcome.ok &&
+                typeof outcome.value === 'string' &&
+                outcome.value.length <= 8192
+                ? ok(outcome.value)
+                : denied();
+            } catch {
+              return denied();
+            }
+          },
           waitFor: (id) =>
             typeof id === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(id)
               ? call(() => page.waitFor(id))

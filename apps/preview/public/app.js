@@ -78,7 +78,7 @@ function render() {
     $('media-detail').textContent =
       inspection.route === 'demo'
         ? 'Included original video · choose a resolution'
-        : 'Original MP4 · resolution not measured';
+        : 'Verified MP4 · available source formats';
     $('formats').replaceChildren();
     for (const format of [...inspection.options].sort(
       (a, b) => (b.height ?? 0) - (a.height ?? 0),

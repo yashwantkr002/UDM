@@ -107,7 +107,7 @@ const publicState = (job, row = {}) => ({
 function checkedCandidate(result) {
   if (
     !result ||
-    !['demo', 'direct'].includes(result.route) ||
+    !['demo', 'direct', 'site'].includes(result.route) ||
     typeof result.title !== 'string' ||
     result.title.length > 128 ||
     !Array.isArray(result.formats) ||
@@ -120,7 +120,7 @@ function checkedCandidate(result) {
     if (
       !parsed.ok ||
       parsed.value.requestUrl !== f.source ||
-      !['demo', 'direct'].includes(f.kind) ||
+      !['demo', 'direct', 'site'].includes(f.kind) ||
       f.kind !== result.route ||
       !Number.isSafeInteger(f.bytes) ||
       f.bytes < 1 ||

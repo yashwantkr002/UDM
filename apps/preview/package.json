@@ -15,6 +15,9 @@
     "@udm/extractors": "0.0.0",
     "@udm/network-engine": "0.0.0",
     "@udm/database": "0.0.0",
-    "@udm/queue": "0.0.0"
+    "@udm/queue": "0.0.0",
+    "@udm/browser-engine": "0.0.0",
+    "@udm/media-engine": "0.0.0",
+    "@udm/download-engine": "0.0.0"
   }
 }

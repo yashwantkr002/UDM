@@ -15,6 +15,10 @@ Open the printed loopback address, enter the one-time terminal pairing code and 
 
 No Docker is required or launched. For persistent jobs and verified local files, use existing password-protected native loopback PostgreSQL and Redis services. Run `npm run local:start -- --init` once to generate private configuration, provision the roles, configure the URLs, apply migration with `npm run local:start -- --migrate`, grant runtime privileges and start with `npm run local:start -- --durable`. See [native setup and limitations](docs/foundation/DURABLE-LOCAL.md). The default `local:start` remains a temporary preview and does not implicitly switch modes.
 
+## Integrated media pipeline candidate
+
+The [media pipeline guide](docs/foundation/MEDIA-PIPELINE-CANDIDATE.md) documents the optional browser-assisted owned sample, two dedicated operator-authorized real-site API adapters, verified format inspection, and bounded download pipeline. Existing Docker-free local startup is unchanged.
+
 ## Start here
 
 1. [Product scope](docs/prd/PRD-v1.0.md)

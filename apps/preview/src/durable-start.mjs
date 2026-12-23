@@ -12,6 +12,8 @@ try {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid port');
   const media = createMediaService({
     urls: JSON.parse(process.env.UDM_PREVIEW_APPROVED_URLS ?? '[]'),
+    sites: JSON.parse(process.env.UDM_PREVIEW_SITES ?? '[]'),
+    browserExecutable: process.env.UDM_BROWSER_EXECUTABLE,
     dnsAddress: process.env.UDM_PREVIEW_DNS,
     dnsPort: Number(process.env.UDM_PREVIEW_DNS_PORT ?? 53),
     denyCidrs: JSON.parse(process.env.UDM_PREVIEW_DENY_CIDRS ?? '[]'),

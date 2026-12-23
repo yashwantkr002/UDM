@@ -10,3 +10,5 @@ export {
   type RegistrySnapshot,
   type SiteSelection,
 } from './registry.js';
+export { nasaRegistration } from './sites/nasa/index.js';
+export { archiveRegistration } from './sites/archive/index.js';

@@ -363,7 +363,12 @@ try {
   write('packages/database/src/invalid.mjs', "import 'node:http';\n");
   write('packages/queue/src/invalid.mjs', "import 'node:fs';\n");
   write('apps/preview/src/db-bypass.mjs', "import '../../../packages/database/src/invalid.mjs';\n");
+  write('packages/browser-engine/src/invalid.mjs', "import 'node:net';\n");
+  write('packages/media-engine/src/invalid.mjs', "import 'node:fs';\n");
+  write('packages/download-engine/src/invalid.mjs', "import 'node:http';\n");
   const negative = runCruise(fixture);
+  for (const name of ['browser-engine', 'media-engine', 'download-engine'])
+    assert.ok(negative.policy.some((item) => item.from === `packages/${name}/src/invalid.mjs`));
   for (const file of [
     'packages/database/src/invalid.mjs',
     'packages/queue/src/invalid.mjs',

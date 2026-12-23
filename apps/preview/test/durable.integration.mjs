@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { ok } from '@udm/contracts';
 import { once } from 'node:events';
 import { mkdtemp, rm, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -24,13 +26,42 @@ test('real PostgreSQL + BullMQ: durable replay, guarded handoff, download, proce
   timeout: 120000,
 }, async () => {
   const directory = await mkdtemp(join(tmpdir(), 'udm-durable-'));
+  const site = 'https://images.nasa.gov/details/sample';
+  const siteAsset = 'https://images-assets.nasa.gov/video/sample/sample~orig.mp4';
+  const variants = JSON.parse(
+    readFileSync(new URL('../fixtures/demo.json', import.meta.url), 'utf8'),
+  );
   const config = {
     connectionString: process.env.UDM_DATABASE_URL,
     redisUrl: process.env.UDM_REDIS_URL,
     ownerId: randomUUID(),
     masterKey: randomBytes(32).toString('base64url'),
     directory,
-    media: createMediaService(),
+    media: createMediaService(
+      { sites: [{ url: site, mediaUrls: [siteAsset] }] },
+      {
+        createReader: () =>
+          ok({
+            async read(url) {
+              return ok(
+                url === siteAsset
+                  ? {
+                      status: 200,
+                      contentType: 'video/mp4',
+                      body: Buffer.from(variants[0].base64, 'base64'),
+                    }
+                  : {
+                      status: 200,
+                      contentType: 'application/json',
+                      body: Buffer.from(
+                        JSON.stringify({ collection: { items: [{ href: siteAsset }] } }),
+                      ),
+                    },
+              );
+            },
+          }),
+      },
+    ),
   };
   let db, other, service, server;
   async function start() {
@@ -150,6 +181,20 @@ test('real PostgreSQL + BullMQ: durable replay, guarded handoff, download, proce
       assert.equal(inspectMp4(bytes), true);
       downloadIds.push(completed.id);
     }
+    const siteAccepted = await call('/inspections', 'POST', { url: site });
+    assert.equal(siteAccepted.status, 202);
+    const siteAcceptedJob = await siteAccepted.json();
+    const siteInspection = await until(() => get(siteAcceptedJob.id));
+    assert.equal(siteInspection.status, 'completed');
+    assert.equal(siteInspection.inspection.route, 'site');
+    const siteDownload = await call('/downloads', 'POST', {
+      inspectionId: siteInspection.id,
+      optionId: siteInspection.inspection.options[0].id,
+    });
+    assert.equal(siteDownload.status, 202);
+    const siteJob = await siteDownload.json();
+    assert.equal((await until(() => get(siteJob.id))).status, 'completed');
+    downloadIds.push(siteJob.id);
     await stop();
     call = await start();
     for (const id of downloadIds) {

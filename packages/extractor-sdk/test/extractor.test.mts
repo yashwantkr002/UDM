@@ -98,6 +98,12 @@ function fixture(strategy = success, mode = 'static') {
               actions.push(id);
               return ok();
             },
+            async readObservation(id) {
+              if (id === 'throw') throw new Error('test');
+              if (id === 'fail') return extractionFailure('BROWSER_UNAVAILABLE');
+              if (id === 'oversize') return ok('x'.repeat(8193));
+              return ok('observation');
+            },
           });
           return ok('secret');
         } finally {
@@ -502,7 +508,7 @@ test('UDM-R1-F02-SDK-019 dynamic requires a browser and static cannot acquire on
 test('UDM-R1-F02-SDK-020 scoped navigation and readiness only', async () => {
   const f = fixture(async (_, context) => {
     const result = await context.browser.withSession(async (page) => {
-      assert.deepEqual(Object.keys(page).sort(), ['navigate', 'waitFor']);
+      assert.deepEqual(Object.keys(page).sort(), ['navigate', 'readObservation', 'waitFor']);
       assert.ok(Object.isFrozen(page));
       failure(await page.navigate('file:///secret'), 'BROWSER_UNAVAILABLE');
       failure(await page.waitFor('script()'), 'BROWSER_UNAVAILABLE');
@@ -610,4 +616,21 @@ test('UDM-R1-F02-SDK-024 suppress late responses and redact adapter errors', asy
   }, 'dynamic');
   bad.ports.browser.withSession = async () => ok();
   value(await bad.run());
+});
+
+test('candidate bounded browser observations are scoped and sanitized', async () => {
+  let retained: BrowserSession;
+  const f = fixture(async (_, context) => {
+    value(
+      await context.browser.withSession(async (page) => {
+        retained = page;
+        assert.equal(value(await page.readObservation?.('ready')), 'observation');
+        for (const id of ['bad()', 'throw', 'fail', 'oversize'])
+          failure(await page.readObservation?.(id), 'BROWSER_UNAVAILABLE');
+      }),
+    );
+    failure(await retained.readObservation?.('ready'), 'BROWSER_UNAVAILABLE');
+    return ok(media);
+  }, 'dynamic');
+  value(await f.run());
 });

@@ -2,6 +2,9 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import { existsSync, realpathSync } from 'node:fs';
 
 export const workspaceNames = [
+  'browser-engine',
+  'media-engine',
+  'download-engine',
   'database',
   'queue',
   'contracts',
@@ -11,7 +14,7 @@ export const workspaceNames = [
   'network-engine',
 ];
 const sourceOwner = (path) =>
-  /^packages\/(contracts|core|extractor-sdk|extractors|network-engine|database|queue)\/src\//.exec(
+  /^packages\/(contracts|core|extractor-sdk|extractors|network-engine|database|queue|browser-engine|media-engine|download-engine)\/src\//.exec(
     path,
   )?.[1] ?? (/^apps\/preview\/src\//.test(path) ? 'preview' : undefined);
 
@@ -57,7 +60,9 @@ export function checkSourceImports(root, modules) {
           owner === 'extractor-sdk' ||
           owner === 'extractors' ||
           owner === 'preview' ||
-          owner === 'database') &&
+          owner === 'database' ||
+          owner === 'browser-engine' ||
+          owner === 'download-engine') &&
         specifier === '@udm/core' &&
         /^packages\/core\/dist\/index\.(?:js|d\.ts)$/.test(target);
       const publicSdk =
@@ -82,7 +87,11 @@ export function checkSourceImports(root, modules) {
 
       const previewPublic =
         owner === 'preview' &&
-        ((specifier === '@udm/database' && target === 'packages/database/src/index.mjs') ||
+        ((['@udm/browser-engine', '@udm/media-engine', '@udm/download-engine'].includes(
+          specifier,
+        ) &&
+          target === `packages/${specifier.slice(5)}/src/index.mjs`) ||
+          (specifier === '@udm/database' && target === 'packages/database/src/index.mjs') ||
           (specifier === '@udm/queue' && target === 'packages/queue/src/index.mjs') ||
           (specifier === '@udm/extractors' &&
             /^packages\/extractors\/dist\/index\.(?:js|d\.ts)$/.test(target)) ||
@@ -112,6 +121,17 @@ export function checkSourceImports(root, modules) {
         ['bullmq', 'ioredis'].includes(specifier) &&
         target.startsWith(`node_modules/${specifier}/`);
 
+      const browserAdapter =
+        from === 'packages/browser-engine/src/index.mjs' &&
+        dependency.dependencyTypes?.includes('core') &&
+        target.replace(/^node:/, '') === builtin &&
+        ['child_process', 'fs/promises', 'os', 'path', 'url'].includes(builtin);
+      const downloadAdapter =
+        from === 'packages/download-engine/src/index.mjs' &&
+        ((dependency.dependencyTypes?.includes('core') &&
+          target.replace(/^node:/, '') === 'crypto' &&
+          builtin === 'crypto') ||
+          (specifier === '@udm/media-engine' && target === 'packages/media-engine/src/index.mjs'));
       if (
         dependency.couldNotResolve ||
         (!ownSource &&
@@ -123,7 +143,9 @@ export function checkSourceImports(root, modules) {
           !previewPublic &&
           !previewBuiltin &&
           !databaseAllowed &&
-          !queueAllowed)
+          !queueAllowed &&
+          !browserAdapter &&
+          !downloadAdapter)
       ) {
         violations.push({
           rule: 'public-entrypoint-only',

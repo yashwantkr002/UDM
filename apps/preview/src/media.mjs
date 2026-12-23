@@ -1,34 +1,20 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { ok, err } from '@udm/contracts';
 import { analyzeUrl, createMediaRouter, ExtractionScope, extractionFailure } from '@udm/core';
-import { createExtractorRegistry } from '@udm/extractors';
-import { BOUNDED_MEDIA_BYTES, createBoundedMediaReader } from '@udm/network-engine';
+import { createExtractorRegistry, nasaRegistration, archiveRegistration } from '@udm/extractors';
+import { createOwnedBrowser, DYNAMIC_DEMO_URL } from '@udm/browser-engine';
+import { probeMp4, normalizeFormats } from '@udm/media-engine';
+import { hash, describeMedia, downloadVerified } from '@udm/download-engine';
+import { createBoundedMediaReader } from '@udm/network-engine';
 
 export const DEMO_URL = 'https://demo.udm.example/watch/sample';
 const demoOrigin = 'https://demo.udm.example';
 const variants = JSON.parse(
   readFileSync(new URL('../fixtures/demo.json', import.meta.url), 'utf8'),
 );
-export const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
+export { hash, DYNAMIC_DEMO_URL };
 const failure = (code) => err({ code, message: 'Media operation was rejected.', retryable: false });
-
-export function inspectMp4(bytes) {
-  if (!(bytes instanceof Uint8Array) || bytes.length > BOUNDED_MEDIA_BYTES) return false;
-  const data = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const types = new Set();
-  let offset = 0;
-  while (offset + 8 <= data.length) {
-    const size = data.readUInt32BE(offset);
-    const kind = data.toString('ascii', offset + 4, offset + 8);
-    if (size < 8 || offset + size > data.length) return false;
-    if (offset === 0 && (kind !== 'ftyp' || size < 16)) return false;
-    if (['moov', 'mdat'].includes(kind) && size <= 8) return false;
-    types.add(kind);
-    offset += size;
-  }
-  return offset === data.length && ['ftyp', 'moov', 'mdat'].every((kind) => types.has(kind));
-}
+export const inspectMp4 = (bytes) => probeMp4(bytes) !== null;
 
 const demo = new Map(
   variants.map((variant) => {
@@ -84,38 +70,150 @@ const value = (result) => {
   return result.value;
 };
 
-export function createMediaService({ urls = [], dnsAddress, dnsPort = 53, denyCidrs = [] } = {}) {
-  const byOrigin = new Map();
-  for (const url of urls) {
-    const parsed = value(analyzeUrl(url));
+const dynamicRegistration = {
+  metadata: {
+    ...registration.metadata,
+    id: 'udm-dynamic-demo',
+    name: 'UDM dynamic sample',
+    resourcePath: '/dynamic/',
+    capabilities: { ...registration.metadata.capabilities, static: false, dynamic: true },
+  },
+  strategies: {
+    async dynamic(request, context) {
+      if (request.url.requestUrl !== DYNAMIC_DEMO_URL)
+        return extractionFailure('UNSUPPORTED_SOURCE');
+      let observation;
+      const result = await context.browser.withSession(async (page) => {
+        if (
+          !(await page.navigate(request.url.requestUrl)).ok ||
+          !(await page.waitFor('udm-ready')).ok
+        )
+          return;
+        const read = await page.readObservation?.('udm-ready');
+        if (read?.ok) observation = JSON.parse(read.value);
+      });
+      if (!result.ok || !Array.isArray(observation) || observation.length !== 3)
+        return extractionFailure('BROWSER_UNAVAILABLE');
+      const formats = [];
+      for (const item of observation) {
+        const fixture = demo.get(item?.source);
+        if (!fixture || item.id !== fixture.id) return extractionFailure('INVALID_OUTPUT');
+        formats.push({
+          id: item.id,
+          role: 'video',
+          source: { type: 'direct', url: item.source },
+          width: fixture.width,
+          height: fixture.height,
+          container: 'mp4',
+        });
+      }
+      return ok({ id: 'sample', title: 'UDM dynamic sample', formats });
+    },
+  },
+};
+
+function exactHttps(input) {
+  const parsed = value(analyzeUrl(input));
+  if (
+    parsed.origin === demoOrigin ||
+    parsed.scheme !== 'https' ||
+    parsed.requestUrl !== input ||
+    parsed.fragment
+  )
+    throw new Error('Configuration requires exact HTTPS resources outside the demo site.');
+  return parsed;
+}
+
+function sitePolicy(sites) {
+  if (!Array.isArray(sites) || sites.length > 8) throw new Error('Invalid site policy');
+  const policies = new Map();
+  for (const entry of sites) {
     if (
-      parsed.origin === demoOrigin ||
-      parsed.scheme !== 'https' ||
-      parsed.requestUrl !== url ||
-      parsed.fragment
-    ) {
-      throw new Error(
-        'Direct-media configuration requires exact HTTPS resources outside the demo site.',
-      );
+      !entry ||
+      Object.keys(entry).sort().join(',') !== 'mediaUrls,url' ||
+      !Array.isArray(entry.mediaUrls) ||
+      entry.mediaUrls.length < 1 ||
+      entry.mediaUrls.length > 8
+    )
+      throw new Error('Invalid site policy');
+    const page = exactHttps(entry.url);
+    const id = /^\/details\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})$/.exec(page.pathname)?.[1];
+    if (
+      !id ||
+      page.querySuffix ||
+      policies.has(entry.url) ||
+      !['https://archive.org', 'https://images.nasa.gov'].includes(page.origin)
+    )
+      throw new Error('Invalid site page');
+    const nasa = page.hostname === 'images.nasa.gov';
+    const metadataUrl = nasa
+      ? `https://images-api.nasa.gov/asset/${id}`
+      : `https://archive.org/metadata/${id}`;
+    const mediaUrls = new Set();
+    for (const url of entry.mediaUrls) {
+      const file = exactHttps(url);
+      if (
+        file.querySuffix ||
+        !file.pathname.toLowerCase().endsWith('.mp4') ||
+        (nasa
+          ? file.origin !== 'https://images-assets.nasa.gov' ||
+            !file.pathname.startsWith(`/video/${id}/`)
+          : file.effectivePort !== 443 ||
+            !/^ia[0-9]+\.us\.archive\.org$/.test(file.hostname) ||
+            !new RegExp(`^/[0-9]+/items/${id}/`).test(file.pathname))
+      )
+        throw new Error('Invalid site media URL');
+      mediaUrls.add(url);
     }
+    policies.set(entry.url, { metadataUrl, mediaUrls });
+  }
+  return policies;
+}
+
+// The second argument is trusted composition injection for controlled tests;
+// operator env and user requests cannot select an adapter.
+export function createMediaService(
+  { urls = [], sites = [], browserExecutable, dnsAddress, dnsPort = 53, denyCidrs = [] } = {},
+  adapters = {},
+) {
+  const byOrigin = new Map();
+  const directUrls = new Set();
+  for (const url of urls) {
+    const parsed = exactHttps(url);
     const list = byOrigin.get(parsed.origin) ?? [];
     list.push(url);
     byOrigin.set(parsed.origin, list);
+    directUrls.add(url);
   }
-  const reader = urls.length
+  const policies = sitePolicy(sites);
+  const siteMedia = new Set();
+  const approved = new Set(urls);
+  for (const policy of policies.values()) {
+    approved.add(policy.metadataUrl);
+    for (const url of policy.mediaUrls) {
+      approved.add(url);
+      siteMedia.add(url);
+    }
+  }
+  const reader = approved.size
     ? value(
-        createBoundedMediaReader({
-          approvedUrls: urls,
+        (adapters.createReader ?? createBoundedMediaReader)({
+          approvedUrls: [...approved],
           dnsAddress,
           dnsPort,
           deploymentDenyCidrs: denyCidrs,
         }),
       )
     : undefined;
+  const registrations = [registration, dynamicRegistration, nasaRegistration, archiveRegistration];
   const registry = value(
-    createExtractorRegistry([registration], {
+    createExtractorRegistry(registrations, {
       revision: 1,
-      entries: [{ extractorId: 'udm-demo', status: 'enabled', priority: 1 }],
+      entries: registrations.map((item) => ({
+        extractorId: item.metadata.id,
+        status: 'enabled',
+        priority: 1,
+      })),
     }),
   );
   const router = value(
@@ -135,11 +233,12 @@ export function createMediaService({ urls = [], dnsAddress, dnsPort = 53, denyCi
       status !== 200 ||
       contentType?.split(';')[0]?.trim().toLowerCase() !== 'video/mp4' ||
       !inspectMp4(body)
-    ) {
+    )
       return failure('UNSUPPORTED_SOURCE');
-    }
     return ok(Buffer.from(body));
   };
+  const demoBytes = (source) =>
+    demo.has(source) ? ok(demo.get(source).buffer) : failure('UNSUPPORTED_SOURCE');
 
   return Object.freeze({
     async inspect(input, operation, signal) {
@@ -152,81 +251,111 @@ export function createMediaService({ urls = [], dnsAddress, dnsPort = 53, denyCi
         },
         async site({ url, guard, selection }) {
           if (!guard.allows(url)) return failure('POLICY_DENIED');
-          const scope = new ExtractionScope(
-            {
-              extractorId: selection.extractor.metadata.id,
-              requestUrl: url.requestUrl,
-              strategy: 'static',
+          const owned = selection.extractor.metadata.id.startsWith('udm-');
+          const policy = policies.get(url.requestUrl);
+          if (!owned && !policy) return failure('POLICY_DENIED');
+          const strategy = selection.extractor.metadata.capabilities.dynamic ? 'dynamic' : 'static';
+          const browser =
+            strategy === 'dynamic'
+              ? (adapters.createBrowser ?? createOwnedBrowser)({
+                  executable: browserExecutable,
+                  operation,
+                  signal,
+                  guard,
+                })
+              : undefined;
+          // Explicit child authorization: the still-live selected page, exact
+          // configured endpoint, and an independent network attempt authority.
+          const resourceGuard = (exact) => ({
+            purpose: 'site-page',
+            allows(candidate) {
+              return guard.allows(url) && candidate.requestUrl === exact;
             },
+            onClose(revoke) {
+              guard.onClose(revoke);
+            },
+          });
+          const scope = new ExtractionScope(
+            { extractorId: selection.extractor.metadata.id, requestUrl: url.requestUrl, strategy },
             {
               operation,
               signal,
               clock: { now: () => new Date() },
               logger: { event() {} },
               network: {
-                async request() {
-                  return extractionFailure('POLICY_DENIED');
+                async request(request) {
+                  if (
+                    !policy ||
+                    request.method !== 'GET' ||
+                    request.requestUrl !== policy.metadataUrl ||
+                    !guard.allows(url)
+                  )
+                    return extractionFailure('POLICY_DENIED');
+                  const response = await reader.read(
+                    policy.metadataUrl,
+                    operation,
+                    signal,
+                    resourceGuard(policy.metadataUrl),
+                  );
+                  if (!response.ok) return extractionFailure(response.error.code);
+                  if (
+                    response.value.contentType?.split(';')[0]?.trim().toLowerCase() !==
+                    'application/json'
+                  )
+                    return extractionFailure('UNSUPPORTED_SOURCE');
+                  return ok({ status: response.value.status, body: response.value.body });
                 },
               },
-              revoke() {},
+              ...(browser && { browser }),
+              revoke() {
+                browser?.revoke();
+              },
             },
           );
-          const media = await selection.extractor.extract({ url, strategy: 'static' }, scope);
+          const media = await selection.extractor.extract({ url, strategy }, scope);
           if (!media.ok) return media;
+          const formats = [];
+          for (const f of media.value.formats) {
+            if (!guard.allows(url) || signal.aborted) return failure('CANCELLED');
+            if (f.source.type !== 'direct') continue;
+            const source = f.source.url;
+            if (!owned && !policy.mediaUrls.has(source)) continue;
+            const bytes = owned
+              ? demoBytes(source)
+              : await read(source, operation, signal, resourceGuard(source));
+            if (!bytes.ok) continue;
+            const format = describeMedia(source, owned ? 'demo' : 'site', bytes.value);
+            if (format) formats.push(format);
+          }
+          if (!formats.length) return failure('UNSUPPORTED_SOURCE');
           return ok({
-            title: media.value.title,
-            route: 'demo',
-            formats: media.value.formats.map((f) => {
-              const fixture = demo.get(f.source.url);
-              return {
-                source: f.source.url,
-                kind: 'demo',
-                label: `${f.height}p`,
-                width: f.width,
-                height: f.height,
-                bytes: fixture.bytes,
-                digest: fixture.sha256,
-              };
-            }),
+            title: media.value.title.slice(0, 128),
+            route: owned ? 'demo' : 'site',
+            formats: normalizeFormats(formats),
           });
         },
         async direct({ url, guard }) {
           const result = await read(url.requestUrl, operation, signal, guard);
           if (!result.ok) return result;
-          return ok({
-            title: 'Direct MP4',
-            route: 'direct',
-            formats: [
-              {
-                source: url.requestUrl,
-                kind: 'direct',
-                label: 'Original',
-                width: null,
-                height: null,
-                bytes: result.value.length,
-                digest: hash(result.value),
-              },
-            ],
-          });
+          const format = describeMedia(url.requestUrl, 'direct', result.value);
+          return format
+            ? ok({ title: 'Direct MP4', route: 'direct', formats: [format] })
+            : failure('UNSUPPORTED_SOURCE');
         },
       });
     },
-    async download(selection, operation, signal) {
-      if (signal.aborted) return failure('CANCELLED');
-      const result =
-        selection.kind === 'demo'
-          ? ok(demo.get(selection.source)?.buffer)
-          : await read(selection.source, operation, signal);
-      if (!result.ok) return result;
-      const bytes = result.value;
-      if (
-        !inspectMp4(bytes) ||
-        bytes.length !== selection.bytes ||
-        hash(bytes) !== selection.digest
-      ) {
-        return failure('SOURCE_CHANGED');
-      }
-      return ok(Buffer.from(bytes));
+    download(selection, operation, signal) {
+      return downloadVerified(
+        selection,
+        operation,
+        signal,
+        (source, kind, context, cancellation) => {
+          if (kind === 'demo') return demoBytes(source);
+          if (!(kind === 'site' ? siteMedia : directUrls).has(source))
+            return failure('POLICY_DENIED');
+          return read(source, context, cancellation);
+        },
+      );
     },
   });
 }
