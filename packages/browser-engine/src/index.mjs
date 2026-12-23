@@ -40,10 +40,16 @@ function browserEnv() {
     if (allowed.has(key.toUpperCase())) env[key] = value;
   return env;
 }
-export function createOwnedBrowser({ executable, operation, signal, guard }) {
+export function createOwnedBrowser({ executable, operation, signal, guard, diagnostic }) {
   let closed = false;
   let child;
   let used = false;
+  // Trusted qualification hook: fixed classifications only, never raw browser logs.
+  const report = (code) => {
+    try {
+      diagnostic?.(code);
+    } catch {}
+  };
   const abort = () => {
     closed = true;
     child?.kill();
@@ -72,14 +78,58 @@ export function createOwnedBrowser({ executable, operation, signal, guard }) {
           try {
             observation = await new Promise((resolve, reject) => {
               let output = '';
+              let stderr = '';
+              let settled = false;
+              let exited = false;
+              let exitCode;
+              const complete = () => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                const payload = /<pre id="udm-ready">([A-Za-z0-9+/=]{1,8192})<\/pre>/.exec(
+                  output,
+                )?.[1];
+                if (exitCode === 0 && live() && payload) {
+                  resolve(Buffer.from(payload, 'base64').toString('utf8'));
+                } else {
+                  report(
+                    /No usable sandbox|Failed to move to new namespace|SUID sandbox/i.test(stderr)
+                      ? 'SANDBOX_UNAVAILABLE'
+                      : exitCode === 0
+                        ? 'OBSERVATION_MISSING'
+                        : 'BROWSER_EXIT_FAILED',
+                  );
+                  reject(new Error('No verified observation'));
+                }
+              };
               const timer = setTimeout(() => {
-                child?.kill();
-                reject(new Error('Browser timeout'));
+                if (exited) {
+                  // Some Chromium helper processes inherit pipes after the main
+                  // browser exits. Do not wait beyond the bounded operation.
+                  complete();
+                } else {
+                  settled = true;
+                  report(
+                    /No usable sandbox|Failed to move to new namespace|SUID sandbox/i.test(stderr)
+                      ? 'SANDBOX_UNAVAILABLE'
+                      : output
+                        ? 'BROWSER_TIMEOUT_WITH_OUTPUT'
+                        : 'BROWSER_TIMEOUT',
+                  );
+                  child?.kill();
+                  reject(new Error('Browser timeout'));
+                }
+                child?.stdout.destroy();
+                child?.stderr.destroy();
               }, ms);
               child = spawn(
                 executable,
                 [
                   '--headless',
+                  '--disable-gpu',
+                  '--disable-dev-shm-usage',
+                  '--disable-default-apps',
+                  '--timeout=5000',
                   '--disable-background-networking',
                   '--disable-component-update',
                   '--disable-sync',
@@ -95,7 +145,7 @@ export function createOwnedBrowser({ executable, operation, signal, guard }) {
                   pathToFileURL(filename).href,
                 ],
                 {
-                  stdio: ['ignore', 'pipe', 'ignore'],
+                  stdio: ['ignore', 'pipe', 'pipe'],
                   windowsHide: true,
                   shell: false,
                   env: browserEnv(),
@@ -108,18 +158,23 @@ export function createOwnedBrowser({ executable, operation, signal, guard }) {
                   reject(new Error('Browser output limit'));
                 } else output += chunk.toString('utf8');
               });
+              child.stderr.on('data', (chunk) => {
+                if (stderr.length < 8192)
+                  stderr += chunk.toString('utf8').slice(0, 8192 - stderr.length);
+              });
               child.once('error', (error) => {
+                settled = true;
+                report('BROWSER_SPAWN_FAILED');
                 clearTimeout(timer);
                 reject(error);
               });
+              child.once('exit', (code) => {
+                exited = true;
+                exitCode = code;
+              });
               child.once('close', (code) => {
-                clearTimeout(timer);
-                const payload = /<pre id="udm-ready">([A-Za-z0-9+/=]{1,8192})<\/pre>/.exec(
-                  output,
-                )?.[1];
-                if (code === 0 && live() && payload)
-                  resolve(Buffer.from(payload, 'base64').toString('utf8'));
-                else reject(new Error('No verified observation'));
+                exitCode = code;
+                complete();
               });
             });
             return live() ? ok(undefined) : denied();

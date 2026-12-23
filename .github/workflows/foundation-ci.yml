@@ -104,10 +104,6 @@ jobs:
       - name: End-to-end local preview HTTP and media tests
         run: npm run preview:test
 
-      - name: Verify owned dynamic page in installed Chromium
-        if: runner.os == 'Linux'
-        run: UDM_BROWSER_EXECUTABLE="$(command -v google-chrome)" npm run browser:integration
-
       - name: Verify Docker-independent local startup modes
         run: npm run local:test
 
@@ -143,6 +139,10 @@ jobs:
         if: runner.os == 'Linux'
         timeout-minutes: 10
         run: bash tests/qualification/f03/qualify.sh services
+
+      - name: Verify owned dynamic page in installed Chromium
+        if: runner.os == 'Linux'
+        run: UDM_BROWSER_EXECUTABLE="$(command -v google-chrome)" npm run browser:integration
 
       - name: Check working tree remains clean
         run: |
