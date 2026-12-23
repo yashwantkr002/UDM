@@ -8,7 +8,13 @@ const provider = '@vitest/coverage-v8';
 const requiredVersion = '5.1.2';
 const floors = Object.freeze({ lines: 90, statements: 90, functions: 90, branches: 85 });
 const metrics = Object.keys(floors);
-const sourceRoots = ['packages/contracts/src', 'packages/core/src'];
+const sourceRoots = [
+  'packages/contracts/src',
+  'packages/core/src',
+  'packages/extractor-sdk/src',
+  'packages/extractors/src',
+  'packages/network-engine/src',
+];
 const barrels = new Set(sourceRoots.map((directory) => `${directory}/index.ts`));
 
 function readJson(path) {
@@ -66,7 +72,7 @@ function validateCounts(summary, label) {
 function verifyBarrel(path, summary) {
   const source = readFileSync(join(root, path), 'utf8');
   // A deliberately narrow allowlist: named forwarding exports only, no local behavior.
-  const forwarding = /^(?:\s*export\s*\{[\w\s,]+\}\s*from\s*'\.\/[\w./-]+\.js';\s*)+$/;
+  const forwarding = /^(?:\s*export\s*(?:type\s+)?\{[\w\s,]+\}\s*from\s*'\.\/[\w./-]+\.js';\s*)+$/;
   assert.ok(forwarding.test(source), `Review executable or changed barrel: ${path}`);
   for (const metric of metrics) {
     assert.equal(summary[metric].total, 0, `Unexpected executable ${metric} in barrel: ${path}`);

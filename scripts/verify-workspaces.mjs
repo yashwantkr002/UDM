@@ -10,6 +10,9 @@ const lock = readJson('package-lock.json');
 const workspaces = [
   { name: '@udm/contracts', path: 'packages/contracts' },
   { name: '@udm/core', path: 'packages/core' },
+  { name: '@udm/extractor-sdk', path: 'packages/extractor-sdk' },
+  { name: '@udm/extractors', path: 'packages/extractors' },
+  { name: '@udm/network-engine', path: 'packages/network-engine' },
 ];
 
 assert.equal(rootManifest.private, true, 'Root must be private');
@@ -63,7 +66,43 @@ assert.equal(
   undefined,
   'Contracts must not have a reverse dev dependency',
 );
-console.log('PASS: declared workspace direction core -> contracts; no reverse dependency');
+const network = readJson('packages/network-engine/package.json');
+assert.deepEqual(network.dependencies, {
+  [contracts.name]: contracts.version,
+  [core.name]: core.version,
+});
+assert.deepEqual(lock.packages['packages/network-engine']?.dependencies, network.dependencies);
+const sdk = readJson('packages/extractor-sdk/package.json');
+assert.deepEqual(sdk.dependencies, {
+  [contracts.name]: contracts.version,
+  [core.name]: core.version,
+});
+assert.deepEqual(lock.packages['packages/extractor-sdk']?.dependencies, sdk.dependencies);
+const extractors = readJson('packages/extractors/package.json');
+assert.deepEqual(extractors.dependencies, {
+  [contracts.name]: contracts.version,
+  [core.name]: core.version,
+  [sdk.name]: sdk.version,
+});
+assert.deepEqual(lock.packages['packages/extractors']?.dependencies, extractors.dependencies);
+for (const manifest of [contracts, core, network, sdk, extractors]) {
+  for (const group of [
+    'dependencies',
+    'devDependencies',
+    'optionalDependencies',
+    'peerDependencies',
+  ]) {
+    assert.equal(manifest[group]?.[network.name], undefined, 'Unexpected network dependency');
+    assert.equal(manifest[group]?.[extractors.name], undefined, 'Unexpected registry dependency');
+    if (manifest !== extractors || group !== 'dependencies') {
+      assert.equal(manifest[group]?.[sdk.name], undefined, 'Unexpected SDK dependency');
+    }
+  }
+}
+console.log('PASS: extractors depend on public SDK, core and contracts only');
 console.log(
-  'Workspace installation smoke checks passed. Source-level import/boundary tests are a later gate.',
+  'PASS: network-engine and extractor-sdk depend on core/contracts, core depends on contracts',
+);
+console.log(
+  'Workspace installation smoke checks passed. Source imports are checked by architecture:verify.',
 );

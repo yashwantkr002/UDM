@@ -112,10 +112,35 @@ function expectEdge(cwd, report, from, specifier, target) {
   assert.ok(found, `Missing resolved edge: ${from} -> ${specifier} -> ${target}`);
 }
 
+const addressSource = readFileSync(join(root, 'packages/network-engine/src/ip-address.ts'), 'utf8');
+assert.equal(
+  addressSource
+    .split('\n')
+    .filter((line) => line.includes('node:net'))
+    .join('\n'),
+  "import { isIP } from 'node:net';",
+  'IP parser may import only the Node syntax classifier',
+);
+function checkAmbient(source) {
+  assert.doesNotMatch(source, /\b(?:fetch|WebSocket|XMLHttpRequest|EventSource)\s*\(/);
+}
+for (const directory of scope) {
+  for (const file of sourceFiles(root, directory))
+    checkAmbient(readFileSync(join(root, file), 'utf8'));
+}
+assert.throws(() => checkAmbient('globalThis.fetch(input)'));
+assert.throws(() => checkAmbient('new WebSocket(input)'));
 const positive = runCruise(root);
 const positiveViolations = [...positive.report.summary.violations, ...positive.policy];
 assert.deepEqual(positiveViolations, [], 'Production architecture violations');
 assert.equal(positive.exit, 0, 'Dependency-cruiser failed for production sources');
+expectEdge(
+  root,
+  positive.report,
+  'packages/core/src/media-router.ts',
+  './routing-policy.js',
+  'packages/core/src/routing-policy.ts',
+);
 expectEdge(
   root,
   positive.report,
@@ -158,7 +183,19 @@ expectEdge(
   './operation-config.js',
   'packages/core/src/operation-config.ts',
 );
-for (const filename of ['clock.ts', 'operation-config.ts', 'operation-context.ts']) {
+expectEdge(
+  root,
+  positive.report,
+  'packages/core/src/index.ts',
+  './url-analyzer.js',
+  'packages/core/src/url-analyzer.ts',
+);
+for (const filename of [
+  'clock.ts',
+  'operation-config.ts',
+  'operation-context.ts',
+  'url-analyzer.ts',
+]) {
   const module = positive.report.modules.find(
     (entry) => graphPath(root, entry.source) === `packages/core/src/${filename}`,
   );
@@ -172,6 +209,52 @@ for (const filename of ['clock.ts', 'operation-config.ts', 'operation-context.ts
     `Analyzer failed to resolve actual ${filename} -> contracts public entrypoint`,
   );
 }
+expectEdge(
+  root,
+  positive.report,
+  'packages/network-engine/src/index.ts',
+  './address-policy.js',
+  'packages/network-engine/src/address-policy.ts',
+);
+expectEdge(
+  root,
+  positive.report,
+  'packages/network-engine/src/address-policy.ts',
+  './ip-address.js',
+  'packages/network-engine/src/ip-address.ts',
+);
+expectEdge(
+  root,
+  positive.report,
+  'packages/network-engine/src/address-policy.ts',
+  './dns-answer-set.js',
+  'packages/network-engine/src/dns-answer-set.ts',
+);
+for (const [file, names] of [
+  ['dns-resolver', ['net']],
+  ['http-exchange', ['net', 'tls', 'http']],
+]) {
+  const path = `packages/network-engine/src/${file}.ts`;
+  const entry = positive.report.modules.find((item) => graphPath(root, item.source) === path);
+  const builtins = entry.dependencies
+    .filter((item) => item.dependencyTypes.includes('core'))
+    .map((item) => item.module.replace(/^node:/, ''));
+  assert.deepEqual(builtins.sort(), names.sort());
+}
+expectEdge(
+  root,
+  positive.report,
+  'packages/extractor-sdk/src/index.ts',
+  './extractor.js',
+  'packages/extractor-sdk/src/extractor.ts',
+);
+expectEdge(
+  root,
+  positive.report,
+  'packages/extractors/src/index.ts',
+  './registry.js',
+  'packages/extractors/src/registry.ts',
+);
 console.log('PASS: real production source graph, public imports and zero violations');
 
 const tempParent = join(root, 'tmp');
@@ -219,14 +302,91 @@ try {
     "import { value } from '../../contracts/dist/index.js';\nexport const bypass = value;\n",
   );
   write('packages/core/src/missing.ts', "import './does-not-exist.js';\n");
+  write('packages/network-engine/src/private.ts', 'export const hidden = 1;\n');
+  write(
+    'packages/core/src/network-bypass.ts',
+    "import { hidden } from '../../network-engine/src/private.js';\nexport const leak = hidden;\n",
+  );
+  write(
+    'packages/network-engine/src/core-bypass.ts',
+    "import type { CoreType } from '../../core/src/cycle-a.js';\nexport type Leak = CoreType;\n",
+  );
+  write(
+    'packages/network-engine/src/raw.ts',
+    "import { request } from 'node:http';\nexport const raw = request;\n",
+  );
+  write(
+    'packages/network-engine/src/dns-resolver.ts',
+    "import { request } from 'node:http';\nexport const wrong = request;\n",
+  );
+  write(
+    'packages/network-engine/src/http-exchange.ts',
+    "import { exec } from 'node:child_process';\nexport const wrong = exec;\n",
+  );
+  write('packages/extractor-sdk/src/hidden.ts', 'export const hidden = 1;\n');
+  write('packages/core/src/sdk.ts', "import '../../extractor-sdk/src/hidden.js';\n");
+  const sdkImports = {
+    platform: 'node:fs',
+    transport: 'node:http',
+    launch: 'node:child_process',
+    browser: 'playwright',
+    engine: '../../network-engine/src/private.js',
+    deep: '../../core/src/cycle-a.js',
+  };
+  for (const [name, specifier] of Object.entries(sdkImports)) {
+    write(`packages/extractor-sdk/src/${name}.ts`, `import '${specifier}';\n`);
+  }
+  write('packages/extractors/src/hidden.ts', 'export const hidden = 1;\n');
+  write('packages/extractor-sdk/src/reverse.ts', "import '../../extractors/src/hidden.js';\n");
+  const registryImports = { ...sdkImports, privateSdk: '../../extractor-sdk/src/hidden.js' };
+  for (const [name, specifier] of Object.entries(registryImports)) {
+    write(`packages/extractors/src/${name}.ts`, `import '${specifier}';\n`);
+  }
+  const siteA = 'packages/extractors/src/sites/a';
+  const siteB = 'packages/extractors/src/sites/b';
+  write(`${siteA}/helper.ts`, 'export const id = 1;\n');
+  write(`${siteB}/helper.ts`, 'export const id = 2;\n');
+  write(`${siteA}/entry.ts`, "import './helper.js';\nimport '../b/helper.js';\n");
   const negative = runCruise(fixture);
+  const imports = negative.policy.filter((item) => item.from === `${siteA}/entry.ts`);
+  assert.deepEqual(
+    imports.map((item) => item.specifier),
+    ['../b/helper.js'],
+  );
+  expectEdge(fixture, negative.report, `${siteA}/entry.ts`, './helper.js', `${siteA}/helper.ts`);
+  console.log('PASS: same-site helper allowed and cross-extractor import rejected');
+  for (const name of Object.keys(registryImports)) {
+    const path = `packages/extractors/src/${name}.ts`;
+    assert.ok(
+      negative.policy.some((item) => item.from === path),
+      path,
+    );
+  }
+  console.log('PASS: registry rejects raw I/O, browser, engine and private imports');
+  for (const name of Object.keys(sdkImports)) {
+    const path = `packages/extractor-sdk/src/${name}.ts`;
+    assert.ok(
+      negative.policy.some((item) => item.from === path),
+      path,
+    );
+  }
+  console.log('PASS: SDK rejects platform, transport, browser, engine and private imports');
+  for (const file of ['dns-resolver', 'http-exchange']) {
+    assert.ok(negative.policy.some((item) => item.from.endsWith(`/${file}.ts`)));
+  }
+  console.log('PASS: rejected wrong adapter builtins and ambient network calls');
   const violations = negative.report.summary.violations;
   for (const name of [
+    'no-reverse-extractors',
+    'no-reverse-sdk',
     'no-circular',
     'no-unresolved',
     'no-node-core',
     'contracts-no-core',
     'core-no-contracts-source',
+    'shared-no-network-engine',
+    'network-engine-no-shared-source',
+    'network-engine-no-raw-node',
   ]) {
     assert.ok(
       violations.some((item) => item.rule?.name === name),

@@ -4,7 +4,7 @@
       "name": "no-circular",
       "severity": "error",
       "from": {
-        "path": "^packages/(contracts|core)/src/"
+        "path": "^packages/(contracts|core|extractor-sdk|extractors|network-engine)/src/"
       },
       "to": {
         "circular": true
@@ -14,7 +14,7 @@
       "name": "no-unresolved",
       "severity": "error",
       "from": {
-        "path": "^packages/(contracts|core)/src/"
+        "path": "^packages/(contracts|core|extractor-sdk|extractors|network-engine)/src/"
       },
       "to": {
         "couldNotResolve": true
@@ -24,7 +24,7 @@
       "name": "no-node-core",
       "severity": "error",
       "from": {
-        "path": "^packages/(contracts|core)/src/"
+        "path": "^packages/(contracts|core|extractor-sdk|extractors)/src/"
       },
       "to": {
         "dependencyTypes": ["core"]
@@ -48,6 +48,57 @@
       },
       "to": {
         "path": "^packages/contracts/src/"
+      }
+    },
+    {
+      "name": "shared-no-network-engine",
+      "severity": "error",
+      "from": {
+        "path": "^packages/(contracts|core|extractor-sdk|extractors)/src/"
+      },
+      "to": {
+        "path": "^(packages/network-engine/|node_modules/@udm/network-engine/)"
+      }
+    },
+    {
+      "name": "network-engine-no-shared-source",
+      "severity": "error",
+      "from": {
+        "path": "^packages/network-engine/src/"
+      },
+      "to": {
+        "path": "^packages/(contracts|core)/src/"
+      }
+    },
+    {
+      "name": "network-engine-no-raw-node",
+      "severity": "error",
+      "from": {
+        "path": "^packages/network-engine/src/",
+        "pathNot": "^packages/network-engine/src/(ip-address|dns-resolver|http-exchange)\\.ts$"
+      },
+      "to": {
+        "dependencyTypes": ["core"]
+      }
+    },
+    {
+      "name": "no-reverse-sdk",
+      "severity": "error",
+      "from": {
+        "path": "^packages/(contracts|core|network-engine)/src/"
+      },
+      "to": {
+        "path": "^(packages/extractor-sdk/|node_modules/@udm/extractor-sdk/)"
+      }
+    },
+    {
+      "name": "no-reverse-extractors",
+      "severity": "error",
+      "from": {
+        "path": "^packages/(contracts|core|extractor-sdk|network-engine)/src/"
+      },
+      "to": {
+        "path": "^(packages/extractors/|node_modules/@udm/extractors/)"
       }
     }
   ],

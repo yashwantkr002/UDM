@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
+const flowSource = 'tests/integration/f02-routing.test.mts';
 const decisionCounts = [6, 7, 10, 11, 12, 14, 15, 17, 19, 23, 27, 30, 30, 30, 35];
 const ruleCounts = [13, 11, 14, 15, 20, 24, 25, 33, 36, 46, 56, 59, 68, 50, 60];
 const pad = (value, width = 3) => String(value).padStart(width, '0');
@@ -175,10 +176,127 @@ function validate(baseline, matrix, catalog) {
       assert.equal(scope, trace[4], `Rule intent workstream drift: ${id}`);
     } else if (kind !== 'decision-intent') {
       assert.ok(
-        (kind === 'unit' && /^FND-UNIT-\d{3}$/.test(id)) ||
+        (kind === 'unit' &&
+          /^(?:FND-UNIT|UDM-R1-F02-URL|UDM-R1-F02-IP|UDM-R1-F02-DNS|UDM-R1-F02-SCOPE|UDM-R1-F02-GRANT|UDM-R1-F02-SDK|UDM-R1-F02-REG)-\d{3}$/.test(
+            id,
+          )) ||
+          (kind === 'integration' && /^UDM-R1-F02-(WIRE|HTTP|ROUTE|FLOW)-\d{3}$/.test(id)) ||
           (kind === 'architecture' && /^UDM-R1-FND-ARCH-\d{3}$/.test(id)),
         `Unsupported case ID or kind: ${id}`,
       );
+    }
+
+    if (id.startsWith('UDM-R1-F02-FLOW-')) {
+      assert.equal(scope, 'F02.08 controlled integration only', 'Invalid F02 integration scope');
+      if (status !== 'planned') assert.equal(source, flowSource);
+    }
+
+    if (id.startsWith('UDM-R1-F02-ROUTE-')) {
+      const number = Number(id.slice(-3));
+      assert.ok(number >= 1 && number <= 32);
+      const socket = number >= 27;
+      assert.equal(
+        scope,
+        socket ? 'F02.07 controlled loopback only' : 'F02.07 controlled routing only',
+        'Invalid F02 routing scope',
+      );
+      if (status !== 'planned') {
+        assert.equal(
+          source,
+          socket
+            ? 'packages/network-engine/test/http-transport.test.mts'
+            : 'packages/extractors/test/routing.test.mts',
+        );
+      }
+    }
+
+    if (id.startsWith('UDM-R1-F02-REG-')) {
+      assert.equal(kind, 'unit');
+      assert.equal(scope, 'F02.06 in-memory registry only', 'Invalid F02 registry scope');
+      if (status !== 'planned') {
+        assert.equal(source, 'packages/extractors/test/registry.test.mts');
+      }
+    }
+
+    if (id.startsWith('UDM-R1-F02-SDK-')) {
+      assert.equal(kind, 'unit');
+      assert.equal(scope, 'F02.05 SDK and fake ports only', 'Invalid F02 SDK scope');
+      if (status !== 'planned') {
+        assert.equal(source, 'packages/extractor-sdk/test/extractor.test.mts');
+      }
+    }
+
+    if (id.startsWith('UDM-R1-F02-URL-')) {
+      assert.equal(kind, 'unit', `Wrong URL case layer: ${id}`);
+      assert.match(scope, /^F02\.02 syntax only \/ F2-URL-00[1-5]$/, 'Invalid F02 URL case scope');
+      if (status !== 'planned') {
+        assert.equal(
+          source,
+          'packages/core/test/url-analyzer.test.mts',
+          `Wrong URL test source: ${id}`,
+        );
+      }
+    }
+
+    if (/^UDM-R1-F02-(?:IP|DNS)-/.test(id)) {
+      const ip = id.startsWith('UDM-R1-F02-IP-');
+      assert.equal(kind, 'unit', `Wrong address case layer: ${id}`);
+      assert.equal(
+        scope,
+        ip ? 'F02.03a offline only / F2-NET-002' : 'F02.03a offline only / F2-NET-003',
+        'Invalid F02 address case scope',
+      );
+      if (status !== 'planned') {
+        assert.equal(
+          source,
+          ip
+            ? 'packages/network-engine/test/address-policy.test.mts'
+            : 'packages/network-engine/test/dns-answer-set.test.mts',
+          `Wrong address test source: ${id}`,
+        );
+      }
+    }
+
+    if (id.startsWith('UDM-R1-F02-SCOPE-')) {
+      assert.equal(kind, 'unit', `Wrong scope case layer: ${id}`);
+      assert.equal(scope, 'F02.03b1 offline only / F2-NET-001/004', 'Invalid F02 scope case scope');
+      if (status !== 'planned') {
+        assert.equal(
+          source,
+          'packages/network-engine/test/operation-scope.test.mts',
+          `Wrong scope test source: ${id}`,
+        );
+      }
+    }
+
+    if (id.startsWith('UDM-R1-F02-GRANT-')) {
+      assert.equal(kind, 'unit', `Wrong grant case layer: ${id}`);
+      assert.equal(
+        scope,
+        'F02.03b2 fake resolver only / F2-NET-003/004',
+        'Invalid F02 grant case scope',
+      );
+      if (status !== 'planned') {
+        assert.equal(
+          source,
+          'packages/network-engine/test/attempt-authority.test.mts',
+          `Wrong grant test source: ${id}`,
+        );
+      }
+    }
+
+    if (/^UDM-R1-F02-(WIRE|HTTP)-/.test(id)) {
+      const wire = id.startsWith('UDM-R1-F02-WIRE-');
+      assert.equal(kind, 'integration');
+      assert.equal(
+        scope,
+        wire ? 'F02.04 controlled DNS only' : 'F02.04 controlled transport only',
+        'Invalid F02 transport scope',
+      );
+      if (status !== 'planned') {
+        const file = wire ? 'dns-resolver' : 'http-transport';
+        assert.equal(source, `packages/network-engine/test/${file}.test.mts`);
+      }
     }
 
     if (status === 'planned') {
@@ -186,19 +304,31 @@ function validate(baseline, matrix, catalog) {
       planned++;
     } else {
       assert.equal(status, 'passed-scoped', `Invalid case status: ${id}`);
-      assert.ok(kind === 'unit' || kind === 'architecture', `Intent marked passed: ${id}`);
+      assert.ok(
+        kind === 'unit' || kind === 'architecture' || kind === 'integration',
+        `Intent marked passed: ${id}`,
+      );
       assert.match(commit, /^[a-f0-9]{40}$/, `Invalid tested commit: ${id}`);
       assert.match(evidence, /^https:\/\/github\.com\/yashwantkr002\/UDM\/actions\/runs\/\d+\b/);
       assert.ok(
-        /^packages\/(?:contracts|core)\/test\/[a-z-]+\.test\.mts$/.test(source) ||
+        /^packages\/(?:contracts|core|network-engine|extractor-sdk|extractors)\/test\/[a-z-]+\.test\.mts$/.test(
+          source,
+        ) ||
+          (source === flowSource && id.startsWith('UDM-R1-F02-FLOW-')) ||
           source === 'scripts/verify-architecture.mjs',
         `Invalid evidence source: ${id}`,
       );
       const sourceText = read(source);
-      if (kind === 'unit') assert.ok(sourceText.includes(id), `Missing unit case: ${id}`);
+      if (kind !== 'architecture') assert.ok(sourceText.includes(id), `Missing unit case: ${id}`);
       passed++;
     }
   }
+
+  const flows = [...caseIndex.keys()].filter((id) => id.startsWith('UDM-R1-F02-FLOW-'));
+  const declarations = [...read(flowSource).matchAll(/test\(\s*'(UDM-R1-F02-FLOW-\d{3}) /g)];
+  const declared = declarations.map((match) => match[1]);
+  assert.equal(flows.length, 10, 'Incomplete F02 integration catalog');
+  assert.deepEqual(declared.sort(), flows.sort(), 'F02 integration test IDs differ from catalog');
 
   for (const [id] of baseline.rules) {
     assert.equal(caseIndex.get(`UDM-R1-${id}`)?.[1], 'rule-intent', `Missing rule intent: ${id}`);
@@ -301,5 +431,87 @@ reject(
     row[8] = '';
   },
   /Invalid tested commit/,
+);
+reject(
+  'invalid F02 URL case scope',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-URL-001');
+    row[4] = 'production network verified';
+  },
+  /Invalid F02 URL case scope/,
+);
+reject(
+  'invalid F02 address case scope',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-DNS-001');
+    row[4] = 'operational DNS and connection verified';
+  },
+  /Invalid F02 address case scope/,
+);
+reject(
+  'invalid F02 scope case scope',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-SCOPE-001');
+    row[4] = 'real connection verified';
+  },
+  /Invalid F02 scope case scope/,
+);
+reject(
+  'invalid F02 grant case scope',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-GRANT-001');
+    row[4] = 'real DNS socket and TLS verified';
+  },
+  /Invalid F02 grant case scope/,
+);
+reject(
+  'production claim in controlled transport case',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-HTTP-001');
+    row[4] = 'production isolation verified';
+  },
+  /Invalid F02 transport scope/,
+);
+reject(
+  'production claim in SDK case',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-SDK-001');
+    row[4] = 'browser isolation verified';
+  },
+  /Invalid F02 SDK scope/,
+);
+reject(
+  'live site claim in registry case',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-REG-001');
+    row[4] = 'live extraction verified';
+  },
+  /Invalid F02 registry scope/,
+);
+reject(
+  'live transfer claim in routing case',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-ROUTE-001');
+    row[4] = 'live transfer verified';
+  },
+  /Invalid F02 routing scope/,
+);
+reject(
+  'unqualified egress claim in integration case',
+  (_, c) => {
+    const row = c.find((record) => record[0] === 'UDM-R1-F02-FLOW-001');
+    row[4] = 'production egress verified';
+  },
+  /Invalid F02 integration scope/,
+);
+reject(
+  'missing F02 integration case',
+  (_, c) => {
+    c.splice(
+      c.findIndex((record) => record[0] === 'UDM-R1-F02-FLOW-009'),
+      1,
+    );
+  },
+  /Incomplete F02 integration catalog/,
 );
 console.log('Traceability verification passed.');

@@ -1,14 +1,30 @@
 import { err, foundationFailure, ok, type FoundationFailure, type Result } from '@udm/contracts';
 import {
+  analyzeUrl,
+  createMediaRouter,
+  type InspectionPorts,
+  type ShortLinkPort,
+  type RouteGuard,
+  type RoutingPolicy,
+  DEFAULT_URL_INPUT_POLICY,
   OperationContextFactory,
   parseOperationConfig,
   readUtcTimestamp,
+  type AnalyzedUrl,
   type Clock,
   type ClockError,
   type IdGenerator,
   type OperationConfig,
   type OperationContext,
+  type UrlFailure,
+  type UrlInputPolicy,
 } from '@udm/core';
+import {
+  createAddressPolicy,
+  type AddressCandidate,
+  type AddressPolicy,
+  type NetworkPolicyFailure,
+} from '@udm/network-engine';
 
 export const clock: Clock = { now: () => new Date('2026-01-01T00:00:00.000Z') };
 export const timestamp: Result<string, ClockError> = readUtcTimestamp(clock);
@@ -78,4 +94,115 @@ export function readonlyContracts(
   failure.code = 'INVALID_CLOCK_READING';
   // @ts-expect-error Raw causes are intentionally excluded.
   return failure.cause;
+}
+
+export const analyzed: Result<AnalyzedUrl, UrlFailure> = analyzeUrl(
+  'https://media.example/video?token=value',
+  DEFAULT_URL_INPUT_POLICY,
+);
+export function readonlyUrlContracts(
+  url: AnalyzedUrl,
+  policy: UrlInputPolicy,
+  failure: UrlFailure,
+) {
+  // @ts-expect-error The normalized hostname is readonly.
+  url.hostname = 'other.example';
+  // @ts-expect-error No mutable URL or network grant is part of analyzed data.
+  url.grant;
+  // @ts-expect-error The policy is readonly.
+  policy.maxInputLength = 10;
+  // @ts-expect-error Errors must not contain raw input.
+  return failure.input;
+}
+// @ts-expect-error Core URL analyzer is not available through a deep import.
+import type { AnalyzedUrl as HiddenUrl } from '@udm/core/dist/url-analyzer.js';
+export type ForbiddenUrlImport = HiddenUrl;
+
+export const addressPolicy: Result<AddressPolicy, NetworkPolicyFailure> = createAddressPolicy([]);
+export function readonlyAddressCandidate(candidate: AddressCandidate) {
+  // @ts-expect-error Numeric classification data is readonly.
+  candidate.address = '127.0.0.1';
+  // @ts-expect-error Classification data does not expose connection authorization.
+  return candidate.grant;
+}
+// @ts-expect-error Internal engine validators are not exported as a deep import.
+import type { NumericAddress as HiddenAddress } from '@udm/network-engine/dist/ip-address.js';
+export type ForbiddenAddressImport = HiddenAddress;
+
+import type { BrowserSession, ExtractionContext } from '@udm/core';
+import type { ExtractionStrategy, MediaSource, SiteExtractor } from '@udm/extractor-sdk';
+
+export const exampleStrategy: ExtractionStrategy = async (request, context) => {
+  const response = await context.network.request({
+    method: 'GET',
+    requestUrl: request.url.requestUrl,
+  });
+  if (!response.ok) return response;
+  return err({ code: 'UNSUPPORTED_SOURCE', message: 'Unsupported.', retryable: false });
+};
+
+export function sdkBoundaries(
+  sdk: SiteExtractor,
+  context: ExtractionContext,
+  page: BrowserSession,
+) {
+  // @ts-expect-error Immutable metadata.
+  sdk.metadata.id = 'renamed';
+  // @ts-expect-error No ambient credentials or arbitrary headers.
+  context.network.request({ method: 'GET', requestUrl: '', headers: {} });
+  // @ts-expect-error No write methods.
+  context.network.request({ method: 'POST', requestUrl: '' });
+  // @ts-expect-error No raw browser evaluation.
+  page.evaluate('alert(1)');
+  // @ts-expect-error Context exposes no engine grants.
+  return context.grant;
+}
+// @ts-expect-error HLS requires a manifest.
+export const invalidManifest: MediaSource = { type: 'hls', url: 'x' };
+
+import type {
+  RegistryConfig,
+  RegistryManager,
+  RegistryReader,
+  RegistrySnapshot,
+  SiteSelection,
+} from '@udm/extractors';
+
+export function registryBoundaries(
+  reader: RegistryReader,
+  manager: RegistryManager,
+  snapshot: RegistrySnapshot,
+  selection: SiteSelection,
+  config: RegistryConfig,
+) {
+  // @ts-expect-error Readers cannot replace configuration.
+  reader.replace(config);
+  // @ts-expect-error Management cannot use the read interface.
+  manager.snapshot();
+  // @ts-expect-error The captured view cannot be revised.
+  snapshot.revision = 2;
+  // @ts-expect-error Registry expects an analyzed URL.
+  snapshot.resolve('https://site.example/watch/id');
+  // @ts-expect-error A matched resource ID is immutable.
+  selection.match.resourceId = 'other';
+  // @ts-expect-error Runtime health is independent of administrative status.
+  manager.replace({ revision: 2, entries: [{ extractorId: 'x', priority: 1, status: 'healthy' }] });
+  return reader.snapshot().revision;
+}
+
+export function dispatchContract(
+  snapshot: RegistrySnapshot,
+  policy: RoutingPolicy,
+  ports: InspectionPorts<SiteSelection, string>,
+) {
+  const router = createMediaRouter(snapshot, policy);
+  if (!router.ok) return router;
+  return router.value.dispatch('https://media.example/watch/video', ports);
+}
+
+export function restrictedRouting(guard: RouteGuard, port: ShortLinkPort) {
+  // @ts-expect-error The selected role is immutable.
+  guard.purpose = 'site-page';
+  // @ts-expect-error The short-link reader accepts no header or method overrides.
+  return port.read('https://go.example/id', { method: 'POST' });
 }

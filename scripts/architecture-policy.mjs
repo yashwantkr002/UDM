@@ -1,8 +1,15 @@
 import { isAbsolute, relative, resolve } from 'node:path';
 import { existsSync, realpathSync } from 'node:fs';
 
-export const workspaceNames = ['contracts', 'core'];
-const sourceOwner = (path) => /^packages\/(contracts|core)\/src\//.exec(path)?.[1];
+export const workspaceNames = [
+  'contracts',
+  'core',
+  'extractor-sdk',
+  'extractors',
+  'network-engine',
+];
+const sourceOwner = (path) =>
+  /^packages\/(contracts|core|extractor-sdk|extractors|network-engine)\/src\//.exec(path)?.[1];
 
 export function graphPath(root, path) {
   if (typeof path !== 'string') return '';
@@ -26,19 +33,54 @@ export function checkSourceImports(root, modules) {
     const from = graphPath(root, entry.source);
     const owner = sourceOwner(from);
     if (!owner) continue;
+    const site = /^(packages\/extractors\/src\/sites\/[^/]+\/)/.exec(from)?.[1];
     for (const dependency of entry.dependencies) {
       const specifier = dependency.module;
       const target = resolvedPath(root, dependency.resolved);
       const relativeImport =
         typeof specifier === 'string' &&
         (specifier.startsWith('./') || specifier.startsWith('../'));
-      const ownSource = relativeImport && sourceOwner(target) === owner;
+      const ownSource =
+        relativeImport && sourceOwner(target) === owner && (!site || target.startsWith(site));
       const publicContract =
-        owner === 'core' &&
+        owner !== 'contracts' &&
         specifier === '@udm/contracts' &&
         /^packages\/contracts\/dist\/index\.(?:js|d\.ts)$/.test(target);
 
-      if (dependency.couldNotResolve || (!ownSource && !publicContract)) {
+      const publicCore =
+        !site &&
+        (owner === 'network-engine' || owner === 'extractor-sdk' || owner === 'extractors') &&
+        specifier === '@udm/core' &&
+        /^packages\/core\/dist\/index\.(?:js|d\.ts)$/.test(target);
+      const publicSdk =
+        owner === 'extractors' &&
+        specifier === '@udm/extractor-sdk' &&
+        /^packages\/extractor-sdk\/dist\/index\.(?:js|d\.ts)$/.test(target);
+      const adapterImport =
+        from === 'packages/network-engine/src/dns-resolver.ts' ||
+        from === 'packages/network-engine/src/http-exchange.ts';
+      const builtin = specifier.replace(/^node:/, '');
+      const adapterAllowed =
+        adapterImport &&
+        dependency.dependencyTypes?.includes('core') &&
+        target.replace(/^node:/, '') === builtin &&
+        (builtin === 'net' ||
+          (from.endsWith('/http-exchange.ts') && ['http', 'tls'].includes(builtin)));
+      const addressSyntax =
+        from === 'packages/network-engine/src/ip-address.ts' &&
+        (specifier === 'node:net' || specifier === 'net') &&
+        (target === 'net' || target === 'node:net') &&
+        dependency.dependencyTypes?.includes('core');
+
+      if (
+        dependency.couldNotResolve ||
+        (!ownSource &&
+          !publicContract &&
+          !publicCore &&
+          !publicSdk &&
+          !addressSyntax &&
+          !adapterAllowed)
+      ) {
         violations.push({
           rule: 'public-entrypoint-only',
           from,
