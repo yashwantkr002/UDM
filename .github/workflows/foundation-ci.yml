@@ -140,6 +140,19 @@ jobs:
         timeout-minutes: 10
         run: bash tests/qualification/f03/qualify.sh services
 
+      - name: Provision Linux FFmpeg qualification tool
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            version="$(apt-cache policy ffmpeg | awk '/Candidate:/ {print $2; exit}')"
+            test -n "$version" && test "$version" != "(none)"
+            sudo apt-get install -y --no-install-recommends "ffmpeg=$version"
+          fi
+          ffmpeg -version
+          command -v ffmpeg
+
       - name: Verify installed FFmpeg HLS remux and real DASH fragment assembly
         if: runner.os == 'Linux'
         run: UDM_FFMPEG_EXECUTABLE="$(command -v ffmpeg)" npm run processor:integration
