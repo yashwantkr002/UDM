@@ -11,6 +11,9 @@ The locked decision register is ../MASTER-TRACKER.md. The 28 tracked consolidati
 | [ADR-006](ADR-006-URL-AND-SCOPED-PORT-CONTRACTS.md) | CR-002 | Approved / Locked | F02 controlled integration passed. F05 browser isolation pending. |
 | [ADR-007](ADR-007-NETWORK-DESTINATION-SECURITY.md) | CR-007 | Approved / Locked | F02 controlled network tests passed. Deployment egress qualification pending. |
 | [ADR-008](ADR-008-JOB-TRANSACTIONS-AND-FENCING.md) | CR-003, CR-027, CR-028 | Approved / Locked | Owner approval 2026-12-23 IST. [F03.01 decisions and verification plan](../foundation/F03-DESIGN-ACCEPTANCE.md) |
+| [ADR-009](ADR-009-IDENTITY-SESSIONS-AND-ADMIN-MFA.md) | CR-011 | Proposed / Open | Group B owner review pending; no runtime claim. |
+| [ADR-010](ADR-010-ENCRYPTED-SOURCE-REFERENCES.md) | CR-015 | Proposed / Open | Group B owner review pending; no runtime claim. |
+| [ADR-011](ADR-011-RETENTION-DELETION-AND-RESTORE.md) | CR-025 | Proposed / Open | Group B owner review pending; no runtime claim. |
 
  For each approved CR, create ADR-NNN with:
 - status, date, owner, related CR and impacted prior decisions/rules;
