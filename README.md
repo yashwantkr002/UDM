@@ -45,3 +45,6 @@ file streaming, and explicit operator live-source qualification, see
 
 For the single-machine durable crash-resume candidate and additive migration,
 see [Local checkpoint and recovery guide](docs/foundation/LOCAL-CHECKPOINT-CANDIDATE.md).
+
+For the 128 MiB durable MP4, approved HLS variants and split DASH candidate,
+see [Expanded bounded media guide](docs/foundation/EXPANDED-MEDIA-CANDIDATE.md).

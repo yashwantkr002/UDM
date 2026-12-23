@@ -12,6 +12,9 @@ const controller = new AbortController();
 const timer = setTimeout(() => controller.abort(), 45000);
 try {
   const url = process.env.UDM_QUALIFY_URL;
+  const requestedHeight = process.env.UDM_QUALIFY_HEIGHT;
+  if (requestedHeight !== undefined && !/^[1-9][0-9]{0,4}$/.test(requestedHeight))
+    throw new Error('QUALIFICATION_HEIGHT');
   const config = {
     urls: JSON.parse(process.env.UDM_PREVIEW_APPROVED_URLS ?? '[]'),
     sites: JSON.parse(process.env.UDM_PREVIEW_SITES ?? '[]'),
@@ -42,7 +45,11 @@ try {
     console.error('Source inspection failed:', inspected.error.code);
     process.exitCode = 1;
   } else {
-    const selected = inspected.value.formats[0];
+    const matching =
+      requestedHeight === undefined
+        ? inspected.value.formats.slice(0, 1)
+        : inspected.value.formats.filter((format) => format.height === Number(requestedHeight));
+    const selected = matching.length === 1 ? matching[0] : null;
     if (!selected || !['site', 'direct'].includes(selected.kind))
       throw new Error('QUALIFICATION_SELECTION');
     directory = await mkdtemp(join(tmpdir(), 'udm-qualification-'));
@@ -66,7 +73,12 @@ try {
               width,
               height,
             })),
-            downloaded: { bytes: selected.bytes, sha256: selected.digest },
+            downloaded: {
+              label: selected.label,
+              height: selected.height,
+              bytes: selected.bytes,
+              sha256: selected.digest,
+            },
           },
           null,
           2,

@@ -811,6 +811,14 @@ test('qualified byte ranges require strong validator, exact interval, fixed leng
       assert.equal(result.value.range?.end, 3);
     },
   );
+  await serve(
+    (_, socket) => socket.end(reply('bytes 134217726-134217727/134217728')),
+    async (port) => {
+      const result = await fixture(port).range(request(), { start: 134217726, end: 134217727 });
+      assert.ok(result.ok);
+      assert.equal(result.value.range?.total, 134217728);
+    },
+  );
   for (const response of [
     reply('bytes 0-1/4', '"v1"', '2', '200 OK'),
     reply('bytes 0-1/4', 'W/"v1"'),
@@ -818,7 +826,7 @@ test('qualified byte ranges require strong validator, exact interval, fixed leng
     reply('bytes 1-2/4'),
     reply('bytes 0-0/4'),
     reply('bytes 0-1/0'),
-    reply('bytes 0-1/33554433'),
+    reply('bytes 0-1/134217729'),
     reply('bytes garbage'),
     reply('bytes 0-1/4', '"v1"', '3'),
     reply('bytes 0-1/4', '"v1"', '2', '206 Partial Content', 'ETag: "second"\r\n'),
@@ -841,7 +849,7 @@ test('qualified byte ranges require strong validator, exact interval, fixed leng
     { start: 0.5, end: 1 },
     { start: 2, end: 1 },
     { start: 0, end: 1.5 },
-    { start: 0, end: 33554432 },
+    { start: 134217728, end: 134217729 },
     { start: 0, end: 32 },
     { start: 0, end: 1, etag: 'W/"v1"' },
   ])

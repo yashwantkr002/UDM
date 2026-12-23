@@ -21,12 +21,13 @@ const messages = {
   SOURCE_CHANGED: 'The media changed since inspection. Inspect it again.',
   SELECTION_EXPIRED: 'Selection expired. Inspect the source again.',
   STORAGE_LIMIT: 'Remove an existing server file and try again.',
-  RESPONSE_LIMIT: 'The media exceeds the 32 MiB media limit or 8 MiB per response.',
+  RESPONSE_LIMIT: 'The media exceeds the selected transfer or processing limit.',
   DNS_FAILED: 'The approved DNS resolver could not resolve the source.',
   DEADLINE_EXCEEDED: 'The operation timed out.',
   POLICY_DENIED: 'The source was denied by destination policy.',
 };
 let selectedId = null;
+let saveLimit = 33554432;
 let demoUrl = '';
 let timer;
 let polling = false;
@@ -93,13 +94,16 @@ function render() {
       );
       if (format.width && format.height)
         card.append(make('span', `${format.width} × ${format.height}`, 'meta'));
-      card.append(
-        action('Create download', async () => {
-          await request('/downloads', 'POST', { inspectionId: selected.id, optionId: format.id });
-          notice('Download job accepted.');
-          await poll();
-        }),
-      );
+      if (format.bytes > saveLimit) {
+        card.append(make('span', 'Requires durable mode', 'meta'));
+      } else
+        card.append(
+          action('Create download', async () => {
+            await request('/downloads', 'POST', { inspectionId: selected.id, optionId: format.id });
+            notice('Download job accepted.');
+            await poll();
+          }),
+        );
       $('formats').append(card);
     }
   }
@@ -179,6 +183,9 @@ async function poll() {
 }
 function enter(data) {
   demoUrl = data.demoUrl;
+  saveLimit = data.storageMode === 'durable' ? 134217728 : 33554432;
+  $('media-limit').textContent =
+    data.storageMode === 'durable' ? 'Direct MP4 · up to 128 MiB' : 'MP4 · up to 32 MiB';
   $('storage-note').textContent =
     data.storageMode === 'durable'
       ? 'Local jobs and verified files persist across restarts.'

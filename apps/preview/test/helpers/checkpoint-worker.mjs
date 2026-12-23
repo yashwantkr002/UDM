@@ -7,7 +7,7 @@ import { createDurableService } from '../../src/durable-service.mjs';
 const variant = JSON.parse(
   readFileSync(new URL('../../fixtures/demo.json', import.meta.url), 'utf8'),
 )[0];
-const padding = Buffer.alloc(20971520);
+const padding = Buffer.alloc(75497472);
 padding.writeUInt32BE(padding.length);
 padding.write('free', 4);
 const bytes = Buffer.concat([Buffer.from(variant.base64, 'base64'), padding]);

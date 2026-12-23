@@ -257,7 +257,7 @@ test('real process death resumes a fenced, committed range checkpoint without a 
   const variant = JSON.parse(
     readFileSync(new URL('../fixtures/demo.json', import.meta.url), 'utf8'),
   )[0];
-  const padding = Buffer.alloc(20971520);
+  const padding = Buffer.alloc(75497472);
   padding.writeUInt32BE(padding.length);
   padding.write('free', 4);
   const bytes = Buffer.concat([Buffer.from(variant.base64, 'base64'), padding]);
@@ -325,7 +325,7 @@ test('real process death resumes a fenced, committed range checkpoint without a 
     assert.equal(completed.status, 'completed', completed.error);
     assert.deepEqual(
       intervals.map((r) => r.start),
-      [4194304, 8388608, 12582912, 16777216, 20971520],
+      Array.from({ length: 18 }, (_, i) => (i + 1) * 4194304),
     );
     assert.ok(intervals.every((r) => r.etag === '"owned-v1"'));
     assert.deepEqual(await readdir(directory), [artifactName]);

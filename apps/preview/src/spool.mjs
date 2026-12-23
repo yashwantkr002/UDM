@@ -5,7 +5,7 @@ import { constants } from 'node:fs';
 import { hostname, platform } from 'node:os';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const MAX = 33554432;
+const MAX = 134217728;
 const IO_CHUNK = 262144;
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const validate = (a) => {

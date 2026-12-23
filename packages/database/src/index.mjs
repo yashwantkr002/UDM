@@ -16,10 +16,10 @@ const fail = (code, status) => {
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const HEX = /^[0-9a-f]{64}$/;
-const MAX_BYTES = 33554432;
+const MAX_BYTES = 134217728;
 const OUTSTANDING = 20n;
 const CHECKPOINT_INTERVAL = 4194304;
-const STORAGE = 33554432n; // existing installation quota is unchanged
+const STORAGE = 134217728n; // bounded durable installation storage quota
 const TTL = 15 * 60_000;
 const DEADLINE = 5 * 60_000;
 const ASSET_TTL = 24 * 60 * 60_000;

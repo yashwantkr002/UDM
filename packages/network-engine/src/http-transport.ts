@@ -62,7 +62,7 @@ export function createHttpTransport(
           !Number.isSafeInteger(range.end) ||
           range.start < 0 ||
           range.end < range.start ||
-          range.end >= 33_554_432 ||
+          range.end >= 134_217_728 ||
           range.end - range.start + 1 > body ||
           (range.etag !== undefined && !/^"[\x21\x23-\x7e]{1,128}"$/.test(range.etag)))
       )

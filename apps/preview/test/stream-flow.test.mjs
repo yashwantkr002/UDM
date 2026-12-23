@@ -3,7 +3,15 @@ import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { ok, err } from '@udm/contracts';
-import { parseHlsVod, parseDashVod, MAX_MEDIA_BYTES } from '@udm/media-engine';
+import {
+  parseHlsVod,
+  parseDashVod,
+  parseHlsMaster,
+  parseDashSplit,
+  createMp4StreamProbe,
+  MAX_MEDIA_BYTES,
+  MAX_TRANSFER_BYTES,
+} from '@udm/media-engine';
 import { createMediaService, hash } from '../src/media.mjs';
 import { readRangedMedia } from '@udm/download-engine';
 const variants = JSON.parse(
@@ -166,4 +174,201 @@ test('large MP4 uses ordered strong-validator ranges and exact full hash; reject
     signal(),
   );
   assert.equal(excessive.ok, false);
+});
+
+test('streaming MP4 inspection handles large payload and split top-level headers without buffered download', async () => {
+  // Position the next 8-byte header across a range boundary, with moov after it.
+  const firstBox = mp4.readUInt32BE(0);
+  const freeSize = 10 * 4194304 - firstBox - 4;
+  const free = Buffer.alloc(freeSize);
+  free.writeUInt32BE(freeSize);
+  free.write('free', 4);
+  const bytes = Buffer.concat([mp4.subarray(0, firstBox), free, mp4.subarray(firstBox)]);
+  assert.ok(bytes.length > MAX_MEDIA_BYTES);
+  const url = 'https://media.example/large-streamed.mp4';
+  const ranges = [];
+  const media = createMediaService(
+    { urls: [url] },
+    {
+      createReader: () =>
+        ok({
+          async read() {
+            return err({ code: 'RESPONSE_LIMIT' });
+          },
+          async readRange(_url, _op, _signal, range) {
+            ranges.push(range);
+            const end = Math.min(range.end, bytes.length - 1);
+            return ok({
+              status: 206,
+              contentType: 'video/mp4',
+              body: bytes.subarray(range.start, end + 1),
+              range: { start: range.start, end, total: bytes.length, etag: '"large-v1"' },
+            });
+          },
+        }),
+    },
+  );
+  const inspected = await media.inspect(url, context(), signal());
+  assert.ok(inspected.ok, inspected.error?.code);
+  const selection = inspected.value.formats[0];
+  assert.equal(selection.height, 480);
+  assert.equal(selection.bytes, bytes.length);
+  assert.equal(selection.digest, hash(bytes));
+  assert.equal((await media.download(selection, context(), signal())).error.code, 'RESPONSE_LIMIT');
+  ranges.length = 0;
+  let written = 0;
+  const download = await media.downloadTo(selection, context(), signal(), async (chunk, start) => {
+    assert.ok(chunk.length <= 4194304);
+    assert.equal(start, written);
+    assert.deepEqual(chunk, bytes.subarray(start, start + chunk.length));
+    written += chunk.length;
+  });
+  assert.ok(download.ok);
+  assert.equal(written, bytes.length);
+  assert.ok(ranges.slice(1).every((r) => r.etag === '"large-v1"'));
+});
+
+test('HLS master exposes measured approved variants, rejects rogue children and revalidates parent on download', async () => {
+  const master = 'https://media.example/master.m3u8';
+  const low = 'https://media.example/low.m3u8',
+    high = 'https://media.example/high.m3u8';
+  const lowPart = 'https://media.example/low.ts',
+    highPart = 'https://media.example/high.ts';
+  const highMp4 = Buffer.from(variants[1].base64, 'base64');
+  const lowTs = Buffer.from(ts),
+    highTs = Buffer.from(ts);
+  highTs[10] = 1;
+  const calls = [];
+  let changed = false,
+    rogue = false;
+  const leaf = (part) =>
+    Buffer.from(`#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:1,\n${part}\n#EXT-X-ENDLIST\n`);
+  const masterText = () =>
+    Buffer.from(
+      '#EXTM3U\n#EXT-X-VERSION:3\n' +
+        '#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=3840x2160,CODECS="avc1.64001f,mp4a.40.2"\n' +
+        (rogue ? 'evil.m3u8\n' : 'low.m3u8\n') +
+        (changed ? '' : '#EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=1280x720\nhigh.m3u8\n'),
+    );
+  const media = createMediaService(
+    {
+      streams: [
+        {
+          type: 'hls-master',
+          url: master,
+          variants: [
+            { url: low, parts: [lowPart] },
+            { url: high, parts: [highPart] },
+          ],
+        },
+      ],
+    },
+    {
+      createReader({ approvedUrls }) {
+        return ok({
+          async read(url) {
+            assert.ok(approvedUrls.includes(url));
+            calls.push(url);
+            const body =
+              url === master
+                ? masterText()
+                : url === low
+                  ? leaf('low.ts')
+                  : url === high
+                    ? leaf('high.ts')
+                    : url === lowPart
+                      ? lowTs
+                      : highTs;
+            return ok({
+              status: 200,
+              contentType: url.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp2t',
+              body,
+            });
+          },
+        });
+      },
+      async remux(input) {
+        return ok(input[10] ? highMp4 : mp4);
+      },
+    },
+  );
+  const result = await media.inspect(master, context(), signal());
+  assert.ok(result.ok, result.error?.code);
+  // Fake declared 2160p is ignored; actual verified MP4 determines the label.
+  assert.deepEqual(
+    result.value.formats.map((f) => f.height),
+    [480, 720],
+  );
+  const highSelection = result.value.formats[1];
+  assert.equal(highSelection.source, high);
+  const fetched = await media.download(highSelection, context(), signal());
+  assert.ok(fetched.ok);
+  assert.deepEqual(fetched.value, highMp4);
+  assert.equal((await media.inspect(high, context(), signal())).ok, false);
+  changed = true;
+  calls.length = 0;
+  assert.equal((await media.download(highSelection, context(), signal())).ok, false);
+  assert.deepEqual(calls, [master]);
+  changed = false;
+  rogue = true;
+  calls.length = 0;
+  assert.equal((await media.inspect(master, context(), signal())).ok, false);
+  assert.deepEqual(calls, [master]);
+});
+
+test('boundaries: incremental MP4, unsupported master tags and split manifest ambiguity', () => {
+  const scanner = createMp4StreamProbe(mp4.length);
+  for (let i = 0; i < mp4.length; i += 7) assert.equal(scanner.push(mp4.subarray(i, i + 7)), true);
+  assert.equal(scanner.finish().height, 480);
+  assert.equal(createMp4StreamProbe(MAX_TRANSFER_BYTES + 1), null);
+  const truncated = createMp4StreamProbe(mp4.length);
+  assert.equal(truncated.push(mp4.subarray(0, mp4.length - 1)), true);
+  assert.equal(truncated.finish(), null);
+  const malformed = Buffer.from(mp4);
+  malformed.writeUInt32BE(0);
+  assert.equal(createMp4StreamProbe(malformed.length).push(malformed), false);
+  const leaf = 'https://media.example/leaf.m3u8';
+  for (const tag of [
+    '#EXT-X-KEY:METHOD=AES-128,URI="key"',
+    '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a"',
+    '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="a"',
+  ]) {
+    assert.equal(
+      parseHlsMaster(Buffer.from(`#EXTM3U\n${tag}\nleaf.m3u8\n`), hls, new Set([leaf])),
+      null,
+    );
+  }
+  const audioInit = 'https://media.example/audio-init.mp4',
+    audioPart = 'https://media.example/audio.m4s';
+  const audio =
+    '<AdaptationSet mimeType="audio/mp4"><Representation><SegmentList><Initialization sourceURL="audio-init.mp4"/><SegmentURL media="audio.m4s"/></SegmentList></Representation></AdaptationSet>';
+  const split = mpd.toString().replace('</Period>', `${audio}</Period>`);
+  const allowed = new Set([init, part, audioInit, audioPart]);
+  assert.deepEqual(parseDashSplit(Buffer.from(split), dash, allowed), {
+    video: [init, part],
+    audio: [audioInit, audioPart],
+  });
+  assert.equal(parseDashVod(Buffer.from(split), dash, allowed), null);
+  assert.equal(
+    parseDashSplit(Buffer.from(split.replace('</Period>', `${audio}</Period>`)), dash, allowed),
+    null,
+  );
+  assert.equal(
+    parseDashSplit(
+      Buffer.from(split.replace('sourceURL="audio-init.mp4"', 'sourceURL="init.mp4"')),
+      dash,
+      allowed,
+    ),
+    null,
+  );
+  assert.equal(
+    parseDashSplit(
+      Buffer.from(
+        split.replace('mimeType="audio/mp4"', 'mimeType="audio/mp4" contentType="video"'),
+      ),
+      dash,
+      allowed,
+    ),
+    null,
+  );
 });

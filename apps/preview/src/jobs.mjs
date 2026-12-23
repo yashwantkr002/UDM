@@ -268,6 +268,7 @@ export function createJobService(media) {
       const options = source.snapshot;
       const chosen = options?.options.find((item) => item.id === payload.optionId);
       if (!chosen || now() >= options.expiresAt) throw new PreviewError('SELECTION_EXPIRED', 409);
+      if (chosen.bytes > BYTE_LIMIT) throw new PreviewError('STORAGE_LIMIT', 409);
       selection = Object.freeze({ ...chosen, expiresAt: options.expiresAt });
     }
     const id = randomUUID();
