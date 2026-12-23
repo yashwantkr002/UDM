@@ -507,7 +507,10 @@ reject(
 reject(
   'missing F02 integration case',
   (_, c) => {
-    c.splice(c.findIndex((record) => record[0] === 'UDM-R1-F02-FLOW-009'), 1);
+    c.splice(
+      c.findIndex((record) => record[0] === 'UDM-R1-F02-FLOW-009'),
+      1,
+    );
   },
   /Incomplete F02 integration catalog/,
 );
