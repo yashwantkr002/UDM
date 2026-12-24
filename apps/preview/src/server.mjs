@@ -59,10 +59,16 @@ const sharedHeaders = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 };
 
-export function createPreviewServer(media, service = createJobService(media)) {
+export function createPreviewServer(
+  media,
+  service = createJobService(media),
+  { native = false } = {},
+) {
   const pairingCode = randomBytes(18).toString('base64url');
   const pairingDigest = digest(pairingCode);
   let sessionDigest;
+  let nativeDigest;
+  let nativeExpiresAt = 0;
   let attempts = 0;
   let paired = false;
   const expiry = () => Date.now() + 12 * 60 * 60_000;
@@ -91,7 +97,18 @@ export function createPreviewServer(media, service = createJobService(media)) {
           throw new PreviewError('LOCAL_ONLY', 403);
         }
         const method = req.method;
-        const path = req.url;
+        let path = req.url;
+        const nativePath = path?.startsWith('/native-preview/v1/');
+        if (nativePath) {
+          if (!native) throw new PreviewError('NOT_FOUND', 404);
+          if (
+            req.headers.origin !== undefined ||
+            req.headers['sec-fetch-site'] !== undefined ||
+            req.headers.cookie !== undefined
+          )
+            throw new PreviewError('NATIVE_ONLY', 403);
+          path = `/preview-api/${path.slice('/native-preview/v1/'.length)}`;
+        }
         if (!path?.startsWith('/') || path.includes('?') || path.includes('#'))
           throw new PreviewError('NOT_FOUND', 404);
         if (method === 'GET' && html.has(path)) {
@@ -103,7 +120,7 @@ export function createPreviewServer(media, service = createJobService(media)) {
           });
           return res.end(file.bytes);
         }
-        if (method !== 'GET' && req.headers.origin !== origin)
+        if (!nativePath && method !== 'GET' && req.headers.origin !== origin)
           throw new PreviewError('ORIGIN_REQUIRED', 403);
         if (method === 'POST' && path === '/preview-api/pair') {
           const { code } = await json(req, ['code']);
@@ -111,6 +128,16 @@ export function createPreviewServer(media, service = createJobService(media)) {
           attempts += 1;
           if (!matches(code, pairingDigest)) throw new PreviewError('INVALID_PAIRING_CODE', 401);
           const session = randomBytes(32).toString('base64url');
+          if (nativePath) {
+            nativeDigest = digest(session);
+            nativeExpiresAt = Date.now() + 60 * 60_000;
+            paired = true;
+            return send(200, {
+              sessionToken: session,
+              expiresAt: nativeExpiresAt,
+              storageMode: service.storageMode ?? 'memory',
+            });
+          }
           sessionDigest = digest(session);
           sessionExpiresAt = expiry();
           paired = true;
@@ -126,7 +153,22 @@ export function createPreviewServer(media, service = createJobService(media)) {
           ?.split(';')
           .map((s) => s.trim())
           .filter((s) => s.startsWith('udm_local='));
-        if (
+        if (nativePath) {
+          const auth = req.headers.authorization;
+          if (
+            !nativeDigest ||
+            Date.now() >= nativeExpiresAt ||
+            typeof auth !== 'string' ||
+            !/^Bearer [A-Za-z0-9_-]{43}$/.test(auth) ||
+            !matches(auth.slice(7), nativeDigest)
+          )
+            throw new PreviewError('PAIR_REQUIRED', 401);
+          if (method === 'POST' && path === '/preview-api/logout') {
+            await json(req, []);
+            nativeDigest = undefined;
+            return send(200, { loggedOut: true });
+          }
+        } else if (
           !sessionDigest ||
           Date.now() >= sessionExpiresAt ||
           cookie?.length !== 1 ||

@@ -28,7 +28,9 @@ try {
     directory,
     media,
   });
-  const { server, pairingCode } = createPreviewServer(media, service);
+  const { server, pairingCode } = createPreviewServer(media, service, {
+    native: process.env.UDM_NATIVE_PREVIEW === '1',
+  });
   const stop = () => {
     server.close();
     server.closeAllConnections();

@@ -442,3 +442,57 @@ test('stream scanner handles exact 2 GiB logical MP4 using a reused 4 MiB buffer
     assert.ok(scanner.push(chunk.subarray(0, Math.min(chunk.length, remaining))));
   assert.equal(scanner.finish().height, variants[0].height);
 });
+
+test('TILvids is a dedicated exact-policy route and checks the download permission again before transfer', async () => {
+  const id = '9c9de5e8-0a1e-484a-b099-e80766180a6d';
+  const page = `https://tilvids.com/videos/watch/${id}`;
+  const endpoint = `https://tilvids.com/api/v1/videos/${id}`;
+  const file = 'https://tilvids.com/static/webseed/owned-file.mp4';
+  let allowed = true;
+  const calls = [];
+  const media = createMediaService(
+    { sites: [{ url: page, mediaUrls: [file] }] },
+    {
+      createReader({ approvedUrls }) {
+        assert.deepEqual(new Set(approvedUrls), new Set([endpoint, file]));
+        return ok({
+          async read(url) {
+            calls.push(url);
+            return url === endpoint
+              ? ok({
+                  status: 200,
+                  contentType: 'application/json',
+                  body: Buffer.from(
+                    JSON.stringify({
+                      uuid: id,
+                      name: 'Owned sample',
+                      isLocal: true,
+                      isLive: false,
+                      downloadEnabled: allowed,
+                      privacy: { id: 1 },
+                      state: { id: 1 },
+                      files: [{ fileUrl: file, size: mp4.length, hasVideo: true }],
+                    }),
+                  ),
+                })
+              : ok({ status: 200, contentType: 'video/mp4', body: mp4 });
+          },
+        });
+      },
+    },
+  );
+  const inspected = await media.inspect(page, context(), signal());
+  assert.ok(inspected.ok, inspected.error?.code);
+  assert.equal(inspected.value.route, 'site');
+  assert.equal(inspected.value.formats[0].height, variants[0].height);
+  assert.equal((await media.inspect(file, context(), signal())).ok, false);
+  const selected = inspected.value.formats[0];
+  calls.length = 0;
+  assert.ok((await media.download(selected, context(), signal())).ok);
+  assert.deepEqual(calls, [endpoint, file]);
+  allowed = false;
+  calls.length = 0;
+  assert.equal((await media.download(selected, context(), signal())).ok, false);
+  assert.deepEqual(calls, [endpoint]);
+  assert.equal((await media.inspect(page, context(), signal())).ok, false);
+});

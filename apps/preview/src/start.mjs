@@ -15,7 +15,9 @@ try {
     dnsPort: Number(process.env.UDM_PREVIEW_DNS_PORT ?? 53),
     denyCidrs,
   });
-  const { server, pairingCode } = createPreviewServer(media);
+  const { server, pairingCode } = createPreviewServer(media, undefined, {
+    native: process.env.UDM_NATIVE_PREVIEW === '1',
+  });
   const port = Number(process.env.UDM_PREVIEW_PORT ?? 4173);
   if (!Number.isInteger(port) || port < 1024 || port > 65535)
     throw new Error('Invalid preview port.');
@@ -25,7 +27,7 @@ try {
   });
   server.listen(port, '127.0.0.1', () => {
     console.log(`UDM preview: http://127.0.0.1:${port}/`);
-    console.log('One-time local pairing code (enter in the browser, do not share):');
+    console.log('One-time local pairing code (enter in one client, do not share):');
     console.log(pairingCode);
     console.log(
       'Loopback-only preview; restart clears all jobs and outputs. Live direct addresses require exact operator policy.',

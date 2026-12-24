@@ -121,6 +121,8 @@ assert.deepEqual(Object.keys(registry), [
   'framatubeRegistration',
   'nasaRegistration',
   'parseFramatubeVideo',
+  'parseTilvidsVideo',
+  'tilvidsRegistration',
 ]);
 assert.equal(registry.archiveRegistration.metadata.id, 'internet-archive');
 assert.equal(registry.nasaRegistration.metadata.id, 'nasa-media');

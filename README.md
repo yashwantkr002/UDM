@@ -52,3 +52,7 @@ see [Expanded bounded media guide](docs/foundation/EXPANDED-MEDIA-CANDIDATE.md).
 For durable 2 GiB transfer, persisted pause/resume and bounded retry, committed
 progress and dedicated Framatube routing, see
 [Transfer controls candidate](docs/foundation/TRANSFER-CONTROLS-CANDIDATE.md).
+
+### Desktop and mobile preview
+
+The draft native clients use a flag-gated, loopback-only pairing service and verified device delivery. See [native platform candidate](docs/foundation/NATIVE-PLATFORM-CANDIDATE.md) for Windows desktop, Android/iOS development, source qualification and unsigned package commands. This is not the production hosted API or a signed release.

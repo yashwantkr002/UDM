@@ -46,7 +46,7 @@ assert.deepEqual(
 );
 assert.deepEqual(
   subdirectories(join(root, 'apps')),
-  ['preview'],
+  ['desktop', 'mobile', 'preview'],
   'New app requires explicit architecture scope and rules',
 );
 

@@ -7,6 +7,8 @@ import {
   archiveRegistration,
   framatubeRegistration,
   parseFramatubeVideo,
+  tilvidsRegistration,
+  parseTilvidsVideo,
 } from '@udm/extractors';
 import { createOwnedBrowser, DYNAMIC_DEMO_URL } from '@udm/browser-engine';
 import {
@@ -162,9 +164,9 @@ function sitePolicy(sites) {
     )
       throw new Error('Invalid site policy');
     const page = exactHttps(entry.url);
-    const framatube = page.origin === 'https://framatube.org';
+    const peerSite = ['https://framatube.org', 'https://tilvids.com'].includes(page.origin);
     const id = (
-      framatube
+      peerSite
         ? /^\/videos\/watch\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/
         : /^\/details\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})$/
     ).exec(page.pathname)?.[1];
@@ -172,14 +174,17 @@ function sitePolicy(sites) {
       !id ||
       page.querySuffix ||
       policies.has(entry.url) ||
-      !['https://archive.org', 'https://images.nasa.gov', 'https://framatube.org'].includes(
-        page.origin,
-      )
+      ![
+        'https://archive.org',
+        'https://images.nasa.gov',
+        'https://framatube.org',
+        'https://tilvids.com',
+      ].includes(page.origin)
     )
       throw new Error('Invalid site page');
     const nasa = page.hostname === 'images.nasa.gov';
-    const metadataUrl = framatube
-      ? `https://framatube.org/api/v1/videos/${id}`
+    const metadataUrl = peerSite
+      ? `${page.origin}/api/v1/videos/${id}`
       : nasa
         ? `https://images-api.nasa.gov/asset/${id}`
         : `https://archive.org/metadata/${id}`;
@@ -189,10 +194,9 @@ function sitePolicy(sites) {
       if (
         file.querySuffix ||
         !file.pathname.toLowerCase().endsWith('.mp4') ||
-        (framatube
-          ? !/^https:\/\/framatube\.org\/static\/(?:webseed|web-videos)\/[A-Za-z0-9_-]+\.mp4$/.test(
-              url,
-            )
+        (peerSite
+          ? file.origin !== page.origin ||
+            !/^\/static\/(?:webseed|web-videos)\/[A-Za-z0-9_-]+\.mp4$/.test(file.pathname)
           : nasa
             ? file.origin !== 'https://images-assets.nasa.gov' ||
               !file.pathname.startsWith(`/video/${id}/`)
@@ -203,7 +207,7 @@ function sitePolicy(sites) {
         throw new Error('Invalid site media URL');
       mediaUrls.add(url);
     }
-    policies.set(entry.url, { metadataUrl, mediaUrls, framatube, id });
+    policies.set(entry.url, { metadataUrl, mediaUrls, peerSite, id, origin: page.origin });
   }
   return policies;
 }
@@ -326,6 +330,7 @@ export function createMediaService(
     nasaRegistration,
     archiveRegistration,
     framatubeRegistration,
+    tilvidsRegistration,
   ];
   const registry = value(
     createExtractorRegistry(registrations, {
@@ -487,7 +492,7 @@ export function createMediaService(
     demo.has(source) ? ok(demo.get(source).buffer) : failure('UNSUPPORTED_SOURCE');
 
   const refreshSitePermission = async (source, operation, signal) => {
-    const matching = [...policies.values()].filter((p) => p.framatube && p.mediaUrls.has(source));
+    const matching = [...policies.values()].filter((p) => p.peerSite && p.mediaUrls.has(source));
     if (!matching.length) return ok(undefined);
     if (matching.length !== 1 || !reader || signal.aborted) return failure('POLICY_DENIED');
     const policy = matching[0];
@@ -498,7 +503,8 @@ export function createMediaService(
       response.value.contentType?.split(';')[0]?.trim().toLowerCase() !== 'application/json'
     )
       return failure('POLICY_DENIED');
-    const media = parseFramatubeVideo(policy.id, response.value.body);
+    const parse = policy.origin === 'https://tilvids.com' ? parseTilvidsVideo : parseFramatubeVideo;
+    const media = parse(policy.id, response.value.body);
     return media?.formats.some((f) => f.source.type === 'direct' && f.source.url === source)
       ? ok(undefined)
       : failure('POLICY_DENIED');
