@@ -1,0 +1,17 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "./generated"
+  moduleFormat           = "esm"
+  importFileExtension    = "ts"
+  generatedFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model ProbeReceipt {
+  id         String   @id @db.Uuid
+  generation BigInt
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+}

@@ -23,3 +23,10 @@ tmp/
 .DS_Store
 Thumbs.db
 .idea/
+
+# Native qualification outputs (isolated runtime toolchains)
+apps/*/runtime/generated/
+apps/*/runtime/release/
+apps/mobile/runtime/.expo/
+apps/mobile/runtime/android/
+apps/mobile/runtime/ios/

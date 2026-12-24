@@ -1,7 +1,7 @@
 import { ok, type Result } from '@udm/contracts';
 import { analyzeUrl, resolveRedirect, type RouteGuard, type ShortLinkPort } from '@udm/core';
 import type { AttemptAuthority } from './attempt-authority.js';
-import { exchange, type Exchange } from './http-exchange.js';
+import { exchange, type ByteRange, type Exchange } from './http-exchange.js';
 import { deny, type NetworkPolicyFailure } from './network-failure.js';
 import { exactRecord } from './records.js';
 
@@ -35,7 +35,10 @@ export function createHttpTransport(
 
     if (guarded) guard?.onClose(authority.revoke);
 
-    const request = async (candidate: unknown): Promise<Result<Exchange, NetworkPolicyFailure>> => {
+    const request = async (
+      candidate: unknown,
+      range?: ByteRange,
+    ): Promise<Result<Exchange, NetworkPolicyFailure>> => {
       let options: Record<string, unknown> | undefined;
       try {
         options = exactRecord(candidate, ['method', 'requestUrl']);
@@ -52,6 +55,18 @@ export function createHttpTransport(
         return deny('POLICY_DENIED');
       }
 
+      if (
+        range &&
+        (method !== 'GET' ||
+          !Number.isSafeInteger(range.start) ||
+          !Number.isSafeInteger(range.end) ||
+          range.start < 0 ||
+          range.end < range.start ||
+          range.end >= 2_147_483_648 ||
+          range.end - range.start + 1 > body ||
+          (range.etag !== undefined && !/^"[\x21\x23-\x7e]{1,128}"$/.test(range.etag)))
+      )
+        return deny('POLICY_DENIED');
       const budget = { headers, body };
       const seen = new Set<string>();
       let current = initial.value;
@@ -76,7 +91,7 @@ export function createHttpTransport(
           if (!grant.ok) return grant;
           const attempt = authority.consume(authority.handle, grant.value, ...args);
           if (!attempt.ok) return attempt;
-          const result = await exchange(authority, attempt.value, budget);
+          const result = await exchange(authority, attempt.value, budget, range);
           if (timedOut()) return deny('DEADLINE_EXCEEDED');
           if (!result.ok || result.value.location === undefined) return result;
           const next = resolveRedirect(current, result.value.location);
@@ -89,7 +104,12 @@ export function createHttpTransport(
         clearTimeout(timer);
       }
     };
-    return ok(Object.freeze({ request }));
+    return ok(
+      Object.freeze({
+        request: (candidate: unknown) => request(candidate),
+        requestRange: (candidate: unknown, range: ByteRange) => request(candidate, range),
+      }),
+    );
   } catch {
     return deny('POLICY_DENIED');
   }

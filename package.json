@@ -20,6 +20,7 @@
     "build": "turbo run build --cache=local:rw",
     "typecheck": "turbo run typecheck --cache=local:rw",
     "types:verify": "npm run build && tsc --project tests/types/tsconfig.json && node scripts/verify-compiled-exports.mjs",
+    "f03:verify": "node scripts/verify-f03-baseline.mjs",
     "traceability:verify": "node scripts/verify-traceability.mjs",
     "architecture:verify": "npm run build && node scripts/verify-architecture.mjs",
     "test": "npm run test:unit",
@@ -30,7 +31,18 @@
     "lint": "biome lint --error-on-warnings .",
     "format:check": "biome format .",
     "format:write": "biome format --write .",
-    "quality:verify": "npm run lint && npm run format:check"
+    "quality:verify": "npm run lint && npm run format:check",
+    "preview": "npm run build && npm run start --workspace @udm/preview",
+    "source:qualify": "npm run build && node scripts/qualify-source.mjs",
+    "preview:test": "npm run test --workspace @udm/preview",
+    "local:migrate": "npm run migrate --workspace @udm/database",
+    "local:durable": "npm run build && npm run durable --workspace @udm/preview",
+    "durable:test": "node --test packages/database/test/*.test.mjs packages/queue/test/*.test.mjs",
+    "durable:integration": "node --test apps/preview/test/durable.integration.mjs",
+    "local:start": "node scripts/start-local.mjs",
+    "local:test": "node --test tests/local/start.test.mjs",
+    "processor:integration": "node --test apps/preview/test/ffmpeg.integration.mjs",
+    "browser:integration": "node --test apps/preview/test/browser.integration.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
@@ -41,5 +53,13 @@
     "typescript": "7.1.2",
     "vite": "8.4.5",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "@prisma/config@7.10.1": {
+      "effect": "3.22.6"
+    },
+    "prisma@7.10.1": {
+      "mysql2": "3.27.0"
+    }
   }
 }

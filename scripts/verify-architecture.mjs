@@ -30,7 +30,7 @@ const binEntry =
       manifest.bin?.['dependency-cruiser']);
 assert.equal(typeof binEntry, 'string', 'Cannot find installed dependency-cruiser executable');
 const bin = resolve(analyzerDir, binEntry);
-const scope = workspaceNames.map((name) => `packages/${name}/src`);
+const scope = [...workspaceNames.map((name) => `packages/${name}/src`), 'apps/preview/src'];
 
 function subdirectories(path) {
   if (!existsSync(path)) return [];
@@ -46,7 +46,7 @@ assert.deepEqual(
 );
 assert.deepEqual(
   subdirectories(join(root, 'apps')),
-  [],
+  ['desktop', 'mobile', 'preview'],
   'New app requires explicit architecture scope and rules',
 );
 
@@ -120,6 +120,15 @@ assert.equal(
     .join('\n'),
   "import { isIP } from 'node:net';",
   'IP parser may import only the Node syntax classifier',
+);
+const previewServer = readFileSync(join(root, 'apps/preview/src/server.mjs'), 'utf8');
+assert.equal(
+  previewServer
+    .split('\n')
+    .filter((line) => line.includes('node:http'))
+    .join('\n'),
+  "import { createServer } from 'node:http';",
+  'Preview HTTP server may import only the listener factory',
 );
 function checkAmbient(source) {
   assert.doesNotMatch(source, /\b(?:fetch|WebSocket|XMLHttpRequest|EventSource)\s*\(/);
@@ -347,7 +356,35 @@ try {
   write(`${siteA}/helper.ts`, 'export const id = 1;\n');
   write(`${siteB}/helper.ts`, 'export const id = 2;\n');
   write(`${siteA}/entry.ts`, "import './helper.js';\nimport '../b/helper.js';\n");
+  write(
+    'apps/preview/src/invalid.mjs',
+    "import 'node:net';\nimport '../../../packages/network-engine/src/private.js';\n",
+  );
+  write('packages/database/src/invalid.mjs', "import 'node:http';\n");
+  write('packages/queue/src/invalid.mjs', "import 'node:fs';\n");
+  write('apps/preview/src/db-bypass.mjs', "import '../../../packages/database/src/invalid.mjs';\n");
+  write('packages/browser-engine/src/invalid.mjs', "import 'node:net';\n");
+  write('packages/media-engine/src/invalid.mjs', "import 'node:fs';\n");
+  write('packages/media-processor/src/invalid.mjs', "import 'node:http';\n");
+  write('packages/download-engine/src/invalid.mjs', "import 'node:http';\n");
   const negative = runCruise(fixture);
+  for (const name of ['browser-engine', 'media-engine', 'media-processor', 'download-engine'])
+    assert.ok(negative.policy.some((item) => item.from === `packages/${name}/src/invalid.mjs`));
+  for (const file of [
+    'packages/database/src/invalid.mjs',
+    'packages/queue/src/invalid.mjs',
+    'apps/preview/src/db-bypass.mjs',
+  ]) {
+    assert.ok(
+      negative.policy.some((item) => item.from === file),
+      file,
+    );
+  }
+  assert.equal(
+    negative.policy.filter((item) => item.from === 'apps/preview/src/invalid.mjs').length,
+    2,
+  );
+  console.log('PASS: preview denies raw sockets and network-engine deep import');
   const imports = negative.policy.filter((item) => item.from === `${siteA}/entry.ts`);
   assert.deepEqual(
     imports.map((item) => item.specifier),

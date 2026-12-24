@@ -177,7 +177,13 @@ function fixture(
   };
   const transport = fixtureTransport(authority, 'site-page', policy);
   assert.ok(transport.ok);
-  return { send: transport.value.request, calls, controller, authority };
+  return {
+    send: transport.value.request,
+    range: transport.value.requestRange,
+    calls,
+    controller,
+    authority,
+  };
 }
 
 function failure(result: { ok: boolean; error?: { code: string } }, code: string) {
@@ -776,4 +782,78 @@ test('UDM-R1-F02-ROUTE-032 terminal and cumulative headers fail closed', async (
       },
     );
   }
+});
+
+test('qualified byte ranges require strong validator, exact interval, fixed length and no redirect', async () => {
+  const reply = (
+    range = 'bytes 0-1/4',
+    etag = '"v1"',
+    length = '2',
+    status = '206 Partial Content',
+    extra = '',
+  ) =>
+    `HTTP/1.1 ${status}\r\nContent-Type: video/mp4\r\nContent-Range: ${range}\r\nETag: ${etag}\r\nContent-Length: ${length}\r\n${extra}\r\nok`;
+  await serve(
+    (_, socket) => socket.end(reply()),
+    async (port, requests) => {
+      const result = await fixture(port).range(request(), { start: 0, end: 1, etag: '"v1"' });
+      assert.ok(result.ok);
+      assert.deepEqual(result.value.range, { start: 0, end: 1, total: 4, etag: '"v1"' });
+      assert.match(requests[0] ?? '', /Range: bytes=0-1/i);
+      assert.match(requests[0] ?? '', /If-Range: "v1"/i);
+    },
+  );
+  await serve(
+    (_, socket) => socket.end(reply('bytes 2-3/4')),
+    async (port) => {
+      const result = await fixture(port).range(request(), { start: 2, end: 10 });
+      assert.ok(result.ok);
+      assert.equal(result.value.range?.end, 3);
+    },
+  );
+  await serve(
+    (_, socket) => socket.end(reply('bytes 2147483646-2147483647/2147483648')),
+    async (port) => {
+      const result = await fixture(port).range(request(), { start: 2147483646, end: 2147483647 });
+      assert.ok(result.ok);
+      assert.equal(result.value.range?.total, 2147483648);
+    },
+  );
+  for (const response of [
+    reply('bytes 0-1/4', '"v1"', '2', '200 OK'),
+    reply('bytes 0-1/4', 'W/"v1"'),
+    reply('bytes 0-1/4', '"changed"'),
+    reply('bytes 1-2/4'),
+    reply('bytes 0-0/4'),
+    reply('bytes 0-1/0'),
+    reply('bytes 0-1/2147483649'),
+    reply('bytes garbage'),
+    reply('bytes 0-1/4', '"v1"', '3'),
+    reply('bytes 0-1/4', '"v1"', '2', '206 Partial Content', 'ETag: "second"\r\n'),
+    reply('bytes 0-1/4', '"v1"', '2', '206 Partial Content', 'Content-Range: bytes 0-1/4\r\n'),
+    'HTTP/1.1 206 Partial Content\r\nContent-Length: 2\r\n\r\nok',
+    redirect(url),
+  ])
+    await serve(
+      (_, socket) => socket.end(response),
+      async (port) => {
+        failure(
+          await fixture(port).range(request(), { start: 0, end: 1, etag: '"v1"' }),
+          'POLICY_DENIED',
+        );
+      },
+    );
+  const { range, calls } = fixture(80);
+  for (const candidate of [
+    { start: -1, end: 1 },
+    { start: 0.5, end: 1 },
+    { start: 2, end: 1 },
+    { start: 0, end: 1.5 },
+    { start: 2147483648, end: 2147483649 },
+    { start: 0, end: 32 },
+    { start: 0, end: 1, etag: 'W/"v1"' },
+  ])
+    failure(await range(request(), candidate), 'POLICY_DENIED');
+  failure(await range(request(url, 'HEAD'), { start: 0, end: 1 }), 'POLICY_DENIED');
+  assert.deepEqual(calls, []);
 });

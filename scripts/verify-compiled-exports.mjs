@@ -76,7 +76,11 @@ await assert.rejects(import('@udm/network-engine/dist/operation-scope.js'), {
   code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
 });
 const networkExports = await import('@udm/network-engine');
-assert.deepEqual(Object.keys(networkExports), ['createAddressPolicy']);
+assert.deepEqual(Object.keys(networkExports), [
+  'BOUNDED_MEDIA_BYTES',
+  'createAddressPolicy',
+  'createBoundedMediaReader',
+]);
 console.log('PASS: operation-scope creation and handles excluded from public package root');
 
 await assert.rejects(import('@udm/network-engine/dist/attempt-authority.js'), {
@@ -84,7 +88,13 @@ await assert.rejects(import('@udm/network-engine/dist/attempt-authority.js'), {
 });
 console.log('PASS: resolver port, attempt authority and grant handles remain engine-private');
 
-for (const name of ['dns-wire', 'dns-resolver', 'http-exchange', 'http-transport']) {
+for (const name of [
+  'dns-wire',
+  'dns-resolver',
+  'http-exchange',
+  'http-transport',
+  'bounded-media-reader',
+]) {
   await assert.rejects(import(`@udm/network-engine/dist/${name}.js`), {
     code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
   });
@@ -105,7 +115,17 @@ await assert.rejects(import('@udm/core/dist/extraction-ports.js'), {
 console.log('PASS: SDK public exports and private implementation paths');
 
 const registry = await import('@udm/extractors');
-assert.deepEqual(Object.keys(registry), ['createExtractorRegistry']);
+assert.deepEqual(Object.keys(registry), [
+  'archiveRegistration',
+  'createExtractorRegistry',
+  'framatubeRegistration',
+  'nasaRegistration',
+  'parseFramatubeVideo',
+  'parseTilvidsVideo',
+  'tilvidsRegistration',
+]);
+assert.equal(registry.archiveRegistration.metadata.id, 'internet-archive');
+assert.equal(registry.nasaRegistration.metadata.id, 'nasa-media');
 const empty = registry.createExtractorRegistry([], { revision: 1, entries: [] });
 assert.ok(empty.ok);
 assert.equal(empty.value.reader.snapshot().resolve(url.value).error.code, 'UNREGISTERED_HOST');
@@ -126,3 +146,45 @@ for (const name of ['media-router', 'routing-policy']) {
   });
 }
 console.log('PASS: public media router and private route policy implementation');
+
+for (const [name, exports] of [
+  ['browser-engine', ['DYNAMIC_DEMO_URL', 'createOwnedBrowser']],
+  [
+    'media-engine',
+    [
+      'MAX_MEDIA_BYTES',
+      'MAX_TRANSFER_BYTES',
+      'createMp4StreamProbe',
+      'formatLabel',
+      'hasMp4Audio',
+      'isClearDashTrack',
+      'isDashPart',
+      'isMpegTs',
+      'normalizeFormats',
+      'parseDashSplit',
+      'parseDashVod',
+      'parseHlsMaster',
+      'parseHlsVod',
+      'probeMp4',
+    ],
+  ],
+  ['media-processor', ['mergeDash', 'remuxTs']],
+  [
+    'download-engine',
+    [
+      'describeMedia',
+      'describeRangedMedia',
+      'downloadRangedTo',
+      'downloadVerified',
+      'hash',
+      'readRangedMedia',
+    ],
+  ],
+]) {
+  const entry = await import(`@udm/${name}`);
+  assert.deepEqual(Object.keys(entry), exports);
+  await assert.rejects(import(`@udm/${name}/src/index.mjs`), {
+    code: 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+  });
+}
+console.log('PASS: bounded engine public entrypoints and private paths');

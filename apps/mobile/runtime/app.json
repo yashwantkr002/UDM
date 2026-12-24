@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "UDM Local Preview",
+    "slug": "udm-local-preview",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "ios": {
+      "bundleIdentifier": "local.udm.mobile.preview",
+      "supportsTablet": true,
+      "infoPlist": { "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true } }
+    },
+    "android": {
+      "package": "local.udm.mobile.preview",
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.MANAGE_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": ["./loopback-plugin.cjs"]
+  }
+}

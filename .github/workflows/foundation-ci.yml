@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  DO_NOT_TRACK: '1'
+
 concurrency:
   group: foundation-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -70,6 +74,9 @@ jobs:
       - name: Verify baseline traceability and negative catalog cases
         run: npm run traceability:verify
 
+      - name: Verify F03 logical catalogs and job transitions
+        run: npm run f03:verify
+
       - name: Inspect workspace task graph
         run: npm run graph:preview
 
@@ -94,6 +101,15 @@ jobs:
       - name: Package-owned unit tests
         run: npm test
 
+      - name: End-to-end local preview HTTP and media tests
+        run: npm run preview:test
+
+      - name: Verify Docker-independent local startup modes
+        run: npm run local:test
+
+      - name: Verify durable envelope and queue controls
+        run: npm run durable:test
+
       - name: Exercise coverage gate controls
         run: npm run coverage:controls
 
@@ -113,6 +129,56 @@ jobs:
 
       - name: Dependency vulnerability audit
         run: npm audit --audit-level=high --registry=https://registry.npmjs.org
+
+      - name: Qualify F03 clients on Windows
+        if: runner.os == 'Windows'
+        timeout-minutes: 8
+        run: bash tests/qualification/f03/qualify.sh clients
+
+      - name: Qualify F03 clients, migrations and worker recovery on Linux
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        run: bash tests/qualification/f03/qualify.sh services
+
+      - name: Provision Linux FFmpeg qualification tool
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            version="$(apt-cache policy ffmpeg | awk '/Candidate:/ {print $2; exit}')"
+            test -n "$version" && test "$version" != "(none)"
+            sudo apt-get install -y --no-install-recommends "ffmpeg=$version"
+          fi
+          ffmpeg -version
+          command -v ffmpeg
+
+      - name: Verify installed FFmpeg HLS remux and real DASH fragment assembly
+        if: runner.os == 'Linux'
+        run: UDM_FFMPEG_EXECUTABLE="$(command -v ffmpeg)" npm run processor:integration
+
+      - name: Verify owned dynamic page in installed Chromium
+        if: runner.os == 'Linux'
+        run: |
+          # Use the installed ELF executable rather than its launcher script for
+          # private debugging file descriptors 3/4; never disable Chrome sandboxing.
+          launcher="$(readlink -f "$(command -v google-chrome)")"
+          chrome="$(dirname "$launcher")/chrome"
+          test -x "$chrome"
+          "$chrome" --version
+          UDM_BROWSER_EXECUTABLE="$chrome" npm run browser:integration
+
+      - name: Verify owned dynamic page in installed Windows Chromium
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $chrome = Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'
+          $edge = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
+          if (Test-Path $chrome) { $env:UDM_BROWSER_EXECUTABLE = $chrome }
+          elseif (Test-Path $edge) { $env:UDM_BROWSER_EXECUTABLE = $edge }
+          else { throw 'No installed supported browser' }
+          npm run browser:integration
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Check working tree remains clean
         run: |

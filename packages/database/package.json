@@ -1,0 +1,24 @@
+{
+  "name": "@udm/database",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "dependencies": {
+    "@udm/core": "0.0.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "prisma": "7.10.1"
+  },
+  "scripts": {
+    "workspace:check": "node ../../scripts/check-workspace.mjs",
+    "build": "prisma generate --config prisma.config.mjs",
+    "migrate": "prisma migrate deploy --config prisma.config.mjs",
+    "validate": "prisma validate --config prisma.config.mjs"
+  }
+}

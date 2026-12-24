@@ -1,0 +1,17 @@
+{
+  "name": "@udm/media-processor",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "dependencies": {
+    "@udm/contracts": "0.0.0",
+    "@udm/core": "0.0.0",
+    "@udm/media-engine": "0.0.0"
+  },
+  "scripts": {
+    "workspace:check": "node ../../scripts/check-workspace.mjs"
+  }
+}

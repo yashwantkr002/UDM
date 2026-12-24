@@ -6,6 +6,36 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const manifest = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8'));
 const expected = {
+  '@udm/preview': {
+    directory: 'apps/preview',
+    dependencies: {
+      '@udm/contracts': '0.0.0',
+      '@udm/core': '0.0.0',
+      '@udm/database': '0.0.0',
+      '@udm/browser-engine': '0.0.0',
+      '@udm/media-engine': '0.0.0',
+      '@udm/media-processor': '0.0.0',
+      '@udm/download-engine': '0.0.0',
+      '@udm/queue': '0.0.0',
+      '@udm/extractors': '0.0.0',
+      '@udm/network-engine': '0.0.0',
+    },
+  },
+  '@udm/browser-engine': {
+    directory: 'packages/browser-engine',
+    dependencies: { '@udm/contracts': '0.0.0', '@udm/core': '0.0.0' },
+  },
+  '@udm/media-engine': { directory: 'packages/media-engine', dependencies: {} },
+  '@udm/media-processor': {
+    directory: 'packages/media-processor',
+    dependencies: { '@udm/contracts': '0.0.0', '@udm/core': '0.0.0', '@udm/media-engine': '0.0.0' },
+  },
+  '@udm/download-engine': {
+    directory: 'packages/download-engine',
+    dependencies: { '@udm/contracts': '0.0.0', '@udm/core': '0.0.0', '@udm/media-engine': '0.0.0' },
+  },
+  '@udm/database': { directory: 'packages/database', dependencies: { '@udm/core': '0.0.0' } },
+  '@udm/queue': { directory: 'packages/queue', dependencies: {} },
   '@udm/contracts': { directory: 'packages/contracts', dependencies: {} },
   '@udm/core': { directory: 'packages/core', dependencies: { '@udm/contracts': '0.0.0' } },
   '@udm/extractor-sdk': {

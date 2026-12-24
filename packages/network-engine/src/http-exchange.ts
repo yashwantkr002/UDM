@@ -11,8 +11,19 @@ export interface Exchange {
   readonly contentType?: string;
   readonly location?: string;
   readonly body: Uint8Array;
+  readonly range?: {
+    readonly start: number;
+    readonly end: number;
+    readonly total: number;
+    readonly etag: string;
+  };
 }
 
+export interface ByteRange {
+  readonly start: number;
+  readonly end: number;
+  readonly etag?: string;
+}
 export interface Budget {
   headers: number;
   readonly body: number;
@@ -38,6 +49,7 @@ export function exchange(
   authority: AttemptAuthority,
   attempt: ConnectionAttempt,
   budget: Budget,
+  range?: ByteRange,
 ): Promise<Result<Exchange, NetworkPolicyFailure>> {
   const { url, method } = attempt.request;
   const { hostname, effectivePort } = url;
@@ -104,7 +116,17 @@ export function exchange(
           port: effectivePort,
           method,
           path: url.pathname + url.querySuffix,
-          headers: { Host: hostname, Connection: 'close', 'Accept-Encoding': 'identity' },
+          headers: {
+            Host: hostname,
+            Connection: 'close',
+            'Accept-Encoding': 'identity',
+            ...(range
+              ? {
+                  Range: `bytes=${range.start}-${range.end}`,
+                  ...(range.etag ? { 'If-Range': range.etag } : {}),
+                }
+              : {}),
+          },
           createConnection: () => socket,
           maxHeaderSize: budget.headers,
           insecureHTTPParser: false,
@@ -135,6 +157,46 @@ export function exchange(
             return fail('UNSUPPORTED_CODING');
           }
           if (matched !== 4) return fail('RESPONSE_LIMIT');
+          let receivedRange: Exchange['range'];
+          if (range) {
+            if (
+              status !== 206 ||
+              headers['content-range']?.length !== 1 ||
+              headers.etag?.length !== 1
+            )
+              return fail('POLICY_DENIED');
+            const tag = headers.etag[0];
+            const match =
+              /^bytes (0|[1-9][0-9]{0,9})-(0|[1-9][0-9]{0,9})\/(0|[1-9][0-9]{0,9})$/.exec(
+                headers['content-range'][0] ?? '',
+              );
+            if (
+              !tag ||
+              !/^"[\x21\x23-\x7e]{1,128}"$/.test(tag) ||
+              (range.etag && range.etag !== tag) ||
+              !match
+            )
+              return fail('POLICY_DENIED');
+            const start = Number(match[1]),
+              end = Number(match[2]),
+              total = Number(match[3]);
+            if (
+              start !== range.start ||
+              total < 1 ||
+              total > 2_147_483_648 ||
+              end !== Math.min(range.end, total - 1) ||
+              end < start ||
+              end - start + 1 > budget.body
+            )
+              return fail('POLICY_DENIED');
+            if (
+              headers['content-length']?.length !== 1 ||
+              Number(headers['content-length'][0]) !== end - start + 1 ||
+              transfer
+            )
+              return fail('POLICY_DENIED');
+            receivedRange = { start, end, total, etag: tag };
+          }
           if (status >= 300 && status < 400) {
             const locations = headers.location;
             if (
@@ -161,9 +223,16 @@ export function exchange(
           response.once('end', () => {
             if (!arm(false)) return;
             if (!response.complete || response.rawTrailers.length) return fail('NETWORK_FAILED');
+            if (receivedRange && size !== receivedRange.end - receivedRange.start + 1)
+              return fail('NETWORK_FAILED');
             const contentType = headers['content-type']?.[0];
             finish(
-              ok({ status, ...(contentType ? { contentType } : {}), body: bytes.slice(0, size) }),
+              ok({
+                status,
+                ...(contentType ? { contentType } : {}),
+                ...(receivedRange ? { range: receivedRange } : {}),
+                body: bytes.slice(0, size),
+              }),
             );
           });
         });

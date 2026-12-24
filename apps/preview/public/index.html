@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UDM — Media downloader</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="top"><a class="brand" href="/" aria-label="UDM home"><span class="mark">↓</span><span>UDM</span></a><span class="environment"><span class="dot"></span> Local preview</span></header>
+  <main>
+    <section id="pair" class="card pair">
+      <h1>Connect to UDM</h1>
+      <p>Enter the one-time pairing code shown in your terminal.</p>
+      <form id="pair-form">
+        <label for="pair-code">Pairing code</label>
+        <input id="pair-code" type="password" autocomplete="off" required placeholder="Paste pairing code">
+        <button type="submit">Connect</button>
+      </form>
+      <p id="pair-status" role="status" class="feedback"></p>
+    </section>
+    <div id="workspace" hidden>
+      <section class="intro">
+        <h1>Download media</h1>
+        <p>Inspect an authorized URL, choose an available format, and save the file to your device.</p>
+      </section>
+      <section class="card inspect">
+        <form id="inspect-form">
+          <label for="url">Source URL</label>
+          <div class="source-row">
+            <input id="url" type="url" placeholder="https://…" required maxlength="8192" spellcheck="false" autocomplete="off">
+            <button id="inspect-button" type="submit">Inspect URL <span aria-hidden="true">→</span></button>
+          </div>
+        </form>
+        <div class="source-foot"><button class="link" id="demo-button" type="button">Try the included sample</button><span id="media-limit">MP4 · up to 32 MiB</span></div>
+        <p id="notice" role="status" class="feedback"></p>
+      </section>
+      <section id="selection" class="card" hidden>
+        <div class="section-head"><div><h2 id="media-title">Available formats</h2><p id="media-detail"></p></div></div>
+        <div id="formats" class="formats"></div>
+      </section>
+      <section class="jobs">
+        <div class="section-head"><h2>Jobs</h2><span id="job-count" class="subtle"></span></div>
+        <div id="job-list" class="job-list"><div class="empty">No jobs yet. Paste a URL to get started.</div></div>
+      </section>
+    </div>
+  </main>
+  <footer id="storage-note">Local media preview.</footer>
+</body>
+</html>
